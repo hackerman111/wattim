@@ -259,6 +259,121 @@ class OverlayTests(OverlayHarness, unittest.TestCase):
         }""")
         self.assertTrue(prevented)
 
+    def test_overlay_suspends_underlying_page_and_restores_scroll_on_unlock(self):
+        self.page.evaluate("""() => {
+          const tall = document.createElement('div');
+          tall.style.height = '3000px';
+          document.body.appendChild(tall);
+          window.scrollTo(0, 640);
+        }""")
+        self.load(settings={'requireChallengePhrase': False, 'requireIntention': False, 'pauseMedia': False})
+        self.assertEqual(self.page.evaluate("getComputedStyle(document.body).contentVisibility"), "hidden")
+        self.assertEqual(self.page.evaluate("getComputedStyle(document.documentElement).overflow"), "hidden")
+        self.overlay.locator('#btn-proceed').wait_for(state='visible')
+        self.overlay.locator('#btn-proceed').click()
+        self.assertEqual(self.page.locator('#onesec-gfw-root').count(), 0)
+        self.assertEqual(self.page.evaluate("getComputedStyle(document.body).contentVisibility"), "visible")
+        self.assertAlmostEqual(self.page.evaluate("window.scrollY"), 640, delta=2)
+
+    def test_ring_animation_stops_when_inputs_unlock(self):
+        self.load(waitSec=1)
+        self.unlock_inputs()
+        self.assertEqual(self.overlay.locator('#ambient').evaluate("el => el.getAnimations().length"), 0)
+        self.assertEqual(self.overlay.locator('#ring').evaluate("el => el.getAnimations().length"), 0)
+        self.assertTrue(self.overlay.locator('#ring').evaluate("el => el.classList.contains('idle')"))
+
+    def test_hud_avoids_backdrop_filter_and_pauses_interval_when_hidden(self):
+        self.page.clock.install()
+        self.load(shouldIntervene=False, hasActivePass=True,
+                  passUntil=self.page.evaluate('Date.now() + 60000'), intention='Work')
+        hud = self.page.locator('#onesec-gfw-hud')
+        self.assertEqual(hud.evaluate("el => getComputedStyle(el).backdropFilter"), "none")
+        self.page.evaluate("""() => {
+          Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        before_hidden = hud.locator('strong').text_content()
+        self.page.clock.fast_forward(5000)
+        self.assertEqual(hud.locator('strong').text_content(), before_hidden)
+        self.page.evaluate("""() => {
+          Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        self.assertNotEqual(hud.locator('strong').text_content(), before_hidden)
+
+    def test_intention_rejects_digits_repeated_chars_and_two_char_spam(self):
+        self.load(settings={'requireChallengePhrase': False, 'requireIntention': True, 'pauseMedia': False})
+        intention = self.overlay.locator('#intention-input')
+        proceed = self.overlay.locator('#btn-proceed')
+        status = self.overlay.locator('#int-status')
+        intention.wait_for(state='visible')
+
+        spam_samples = [
+            '11111111',
+            '12345678',
+            '12121212',
+            'аб аб аб',
+            'aaaaaaaa',
+            'ааааааабв',
+            '111111аб',
+            'абвгабвг',
+        ]
+        for sample in spam_samples:
+            with self.subTest(sample=sample):
+                intention.fill(sample)
+                self.assertTrue(proceed.is_disabled(), f'Spam intention {sample!r} must be rejected')
+                self.assertEqual(status.text_content(), 'Нужны осмысленные слова')
+
+        for valid in ('Посмотреть доклад', 'Research for work'):
+            with self.subTest(valid=valid):
+                intention.fill(valid)
+                self.assertTrue(proceed.is_enabled(), f'Real intention {valid!r} must be accepted')
+
+    def test_breathing_ring_and_ambient_run_synchronized_smooth_keyframes(self):
+        self.load(waitSec=10)
+        timing = self.overlay.locator('#ov-wrap').evaluate("""wrap => {
+          const ambientAnim = wrap.querySelector('#ambient').getAnimations()[0];
+          const ringAnim = wrap.querySelector('#ring').getAnimations()[0];
+          return {
+            ambientState: ambientAnim?.playState,
+            ringState: ringAnim?.playState,
+            ambientDur: ambientAnim?.effect?.getTiming()?.duration,
+            ringDur: ringAnim?.effect?.getTiming()?.duration,
+          };
+        }""")
+        self.assertEqual(timing['ambientState'], 'running')
+        self.assertEqual(timing['ringState'], 'running')
+        self.assertEqual(timing['ambientDur'], 8000)
+        self.assertEqual(timing['ringDur'], 8000)
+
+        self.page.evaluate("""() => {
+          Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        self.assertEqual(self.overlay.locator('#ring').evaluate("el => el.getAnimations()[0].playState"), 'paused')
+
+    def test_challenge_phrase_rotates_without_consecutive_repeat(self):
+        pool = ['Фраза раз для {domain}', 'Фраза два для {domain}', 'Фраза три для {domain}']
+        self.load(settings={
+            'requireChallengePhrase': True,
+            'requireIntention': False,
+            'challengePhrases': pool,
+            'pauseMedia': False,
+        })
+        seen = []
+        for idx in range(6):
+            phrase = self.overlay.locator('.phrase-target').text_content()
+            if seen:
+                self.assertNotEqual(phrase, seen[-1], 'Consecutive interventions must use a different challenge phrase')
+            seen.append(phrase)
+            self.page.evaluate(f"""() => {{
+              document.getElementById('onesec-gfw-root')?.remove();
+              history.pushState({{}}, '', '/step-{idx}');
+              window.onExtensionMessage?.({{ type: 'PAGE_URL_CHANGED' }});
+            }}""")
+            self.overlay.locator('.phrase-target').wait_for(state='visible')
+        self.assertGreaterEqual(len(set(seen)), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

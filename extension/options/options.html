@@ -29,11 +29,11 @@
   <p class="sub">Полная панель настройки таймеров, проверочной фразы (Anti-CopyPaste), дыхательных анимаций и блокируемых сайтов.</p>
 
   <div class="card">
-    <h2>⌨️ Проверочная фраза и Барьер намерения (8 символов)</h2>
-    <label class="chk-row"><input type="checkbox" id="requireChallengePhrase"> Требовать ручной ввод конкретной проверочной фразы (Ctrl+V заблокирован)</label>
-    <label>Проверочная фраза (тег {domain} заменяется на текущий сайт):</label>
-    <input type="text" id="challengePhrase" style="margin-bottom:12px" />
-    <label class="chk-row"><input type="checkbox" id="requireIntention"> Требовать осмысленную причину входа (не менее 8 символов)</label>
+    <h2>⌨️ Проверочные фразы и Барьер намерения (8 символов)</h2>
+    <label class="chk-row"><input type="checkbox" id="requireChallengePhrase"> Требовать ручной ввод проверочной фразы (Ctrl+V заблокирован)</label>
+    <label>Проверочные фразы (по одной на строке — каждый раз выбирается новая; тег {domain} заменяется на сайт):</label>
+    <textarea id="challengePhrases" rows="5" style="margin-bottom:12px"></textarea>
+    <label class="chk-row"><input type="checkbox" id="requireIntention"> Требовать осмысленную причину входа (не менее 8 символов, без спама из цифр/повторов)</label>
   </div>
 
   <div class="card">
