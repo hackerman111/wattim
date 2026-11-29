@@ -235,4 +235,57 @@ class AppMonitorServiceWiringTest {
 
         serviceController.destroy()
     }
+
+    @Test
+    fun floatingWidgetEventDuringIntervention_doesNotAbortActiveIntervention() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val serviceController = Robolectric.buildService(AppMonitorService::class.java).create()
+        val service = serviceController.get()
+        val app = service.application as WattimApplication
+        val targetPackage = "com.instagram.android"
+
+        runBlocking {
+            app.policyStore.awaitReady()
+            app.policyStore.saveTarget(
+                TargetConfig(
+                    packageName = targetPackage,
+                    displayName = "Instagram",
+                    durationMs = 8_000L
+                )
+            ).getOrThrow()
+        }
+
+        service.onServiceConnected()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        // Enter protected app -> triggers intervention
+        @Suppress("DEPRECATION")
+        val targetEvent = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED).apply {
+            packageName = targetPackage
+            className = "com.instagram.mainactivity.InstagramMainActivity"
+        }
+        service.onAccessibilityEvent(targetEvent)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(
+            "Expected Intervening state for protected target, was ${service.coordinator!!.protectionState.value}",
+            service.coordinator!!.protectionState.value is ProtectionState.Intervening
+        )
+
+        // Another app's floating widget emits TYPE_WINDOW_STATE_CHANGED
+        @Suppress("DEPRECATION")
+        val floatingWidgetEvent = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED).apply {
+            packageName = "com.example.translator"
+            className = "com.example.translator.FloatingBubbleView"
+        }
+        service.onAccessibilityEvent(floatingWidgetEvent)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(
+            "Floating widget event must not abandon active intervention, was ${service.coordinator!!.protectionState.value}",
+            service.coordinator!!.protectionState.value is ProtectionState.Intervening
+        )
+        assertTrue("Overlay must remain attached", service.overlayHost!!.isWindowAttached)
+
+        serviceController.destroy()
+    }
 }

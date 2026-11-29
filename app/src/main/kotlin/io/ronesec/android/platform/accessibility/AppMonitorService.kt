@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -114,9 +115,16 @@ class AppMonitorService : AccessibilityService(), ForegroundResyncPort {
         }
     }
 
+    internal fun isProtectedTarget(packageName: String?): Boolean {
+        if (packageName.isNullOrBlank()) return false
+        val app = application as? WattimApplication ?: return false
+        return app.policyStore.currentSnapshot.targets[packageName]?.enabled == true
+    }
+
     private val foregroundTracker = ForegroundTracker(
         imePackageProvider = { queryEnabledImePackages() },
-        systemPackageProvider = { isPureSystemPackage(it) }
+        systemPackageProvider = { isPureSystemPackage(it) },
+        protectedTargetProvider = { isProtectedTarget(it) }
     )
     private val subscriptionController = SubscriptionController(object : AccessibilityServiceConfigAdapter {
         override fun getServiceInfo(): AccessibilityServiceInfo? = this@AppMonitorService.serviceInfo
@@ -304,40 +312,70 @@ class AppMonitorService : AccessibilityService(), ForegroundResyncPort {
         requestResync(currentGeneration, 1L)
     }
 
+    private fun snapshotWindows(windowList: List<AccessibilityWindowInfo>?): List<WindowSnapshot> {
+        if (windowList.isNullOrEmpty()) return emptyList()
+        val rect = Rect()
+        val snapshots = ArrayList<WindowSnapshot>(windowList.size)
+        for (window in windowList) {
+            try {
+                window.getBoundsInScreen(rect)
+                snapshots.add(
+                    WindowSnapshot(
+                        id = window.id,
+                        type = window.type,
+                        layer = window.layer,
+                        bounds = WindowBounds(rect.left, rect.top, rect.right, rect.bottom),
+                        isActive = window.isActive,
+                        isFocused = window.isFocused,
+                        hasParent = window.parent != null,
+                        isInPictureInPictureMode = window.isInPictureInPictureMode
+                    )
+                )
+            } catch (_: Exception) {
+                // Skip individual stale window objects gracefully
+            }
+        }
+        return snapshots
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        // Fast-path before Binder IPC (`windows`): only TYPE_WINDOW_STATE_CHANGED is authoritative.
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val coord = coordinator ?: return
 
-        var isImeWindow = false
-        var isSubWindow = false
-        var isSystemWindow = false
+        val packageName = event.packageName?.toString()
+        val className = event.className?.toString()
 
-        try {
-            val windowList = windows
-            val window = windowList?.find { it.id == event.windowId }
-            if (window != null) {
-                if (window.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
-                    isImeWindow = true
-                } else if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) {
-                    isSystemWindow = true
-                }
-                if (window.parent != null) {
-                    isSubWindow = true
-                }
-            }
+        val classification = try {
+            val metrics = resources?.displayMetrics
+            val displayWidth = metrics?.widthPixels ?: 0
+            val displayHeight = metrics?.heightPixels ?: 0
+            val snapshots = snapshotWindows(windows)
+            WindowHierarchyClassifier.classifyEventWindow(
+                eventWindowId = event.windowId,
+                eventClassName = className,
+                isProtectedTarget = isProtectedTarget(packageName),
+                windows = snapshots,
+                displayWidth = displayWidth,
+                displayHeight = displayHeight
+            )
         } catch (_: Exception) {
-            // Ignore window list access failures gracefully
+            EventWindowClassification()
         }
 
         val payload = RawAccessibilityPayload(
             eventType = event.eventType,
-            packageName = event.packageName?.toString(),
-            className = event.className?.toString(),
+            packageName = packageName,
+            className = className,
             uptimeMs = SystemClock.uptimeMillis(),
             isOverlayWindow = false,
-            isImeWindow = isImeWindow,
-            isSubWindow = isSubWindow,
-            isSystemWindow = isSystemWindow
+            isImeWindow = classification.isImeWindow,
+            isSubWindow = classification.isSubWindow,
+            isSystemWindow = classification.isSystemWindow,
+            isFloatingWidgetWindow = classification.isFloatingWidgetWindow,
+            isWindowMissingFromHierarchy = classification.isWindowMissingFromHierarchy,
+            hasUnderlyingPrimaryAppWindow = classification.hasUnderlyingPrimaryAppWindow
         )
 
         val candidate = foregroundTracker.normalizeEvent(payload)
@@ -347,21 +385,63 @@ class AppMonitorService : AccessibilityService(), ForegroundResyncPort {
     }
 
     override fun requestResync(generation: Long, requestSequence: Long) {
-        println("DEBUG: requestResync called with generation=$generation, currentGeneration=$currentGeneration")
         if (generation < currentGeneration) return
         val coord = coordinator ?: return
 
         serviceScope?.launch(Dispatchers.Main) {
             try {
+                val windowList = try {
+                    windows
+                } catch (_: Exception) {
+                    null
+                }
+                val metrics = resources?.displayMetrics
+                val displayWidth = metrics?.widthPixels ?: 0
+                val displayHeight = metrics?.heightPixels ?: 0
+                val snapshots = snapshotWindows(windowList)
+
                 val root = rootInActiveWindow
-                val pkg = foregroundTracker.extractMetadataPackage(root)
+                val activeWindowPkg = if (root != null) {
+                    val rootIsFloatingOrNonPrimary = snapshots.isNotEmpty() &&
+                        WindowHierarchyClassifier.isNonPrimaryWindow(
+                            windowId = root.windowId,
+                            windows = snapshots,
+                            displayWidth = displayWidth,
+                            displayHeight = displayHeight
+                        )
+                    if (rootIsFloatingOrNonPrimary) {
+                        try {
+                            @Suppress("DEPRECATION")
+                            root.recycle()
+                        } catch (_: Exception) {}
+                        null
+                    } else {
+                        foregroundTracker.extractMetadataPackage(root)
+                    }
+                } else {
+                    null
+                }
+
+                val primaryWindowPkg = if (activeWindowPkg == null && !windowList.isNullOrEmpty()) {
+                    val primary = WindowHierarchyClassifier.resolvePrimaryApplicationWindow(
+                        windows = snapshots,
+                        displayWidth = displayWidth,
+                        displayHeight = displayHeight
+                    )
+                    val primaryInfo = primary?.let { p -> windowList.firstOrNull { it.id == p.id } }
+                    foregroundTracker.extractMetadataPackage(primaryInfo?.root)
+                } else {
+                    null
+                }
+
+                val pkg = activeWindowPkg
+                    ?: primaryWindowPkg
                     ?: foregroundTracker.lastPackage?.takeIf { candidate ->
                         candidate.isNotBlank() &&
                                 !foregroundTracker.isIme(candidate) &&
                                 !foregroundTracker.isSystemUi(candidate) &&
                                 candidate != foregroundTracker.ownPackageName
                     }
-                println("DEBUG: requestResync coroutine running: root=$root, pkg=$pkg, lastPackage=${foregroundTracker.lastPackage}")
                 if (pkg != null) {
                     coord.onForegroundCandidate(
                         ProtectionEvent.ForegroundCandidate(

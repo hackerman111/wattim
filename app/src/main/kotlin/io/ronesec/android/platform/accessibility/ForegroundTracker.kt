@@ -12,13 +12,16 @@ data class RawAccessibilityPayload(
     val isOverlayWindow: Boolean = false,
     val isImeWindow: Boolean = false,
     val isSubWindow: Boolean = false,
-    val isSystemWindow: Boolean = false
+    val isSystemWindow: Boolean = false,
+    val isFloatingWidgetWindow: Boolean = false,
+    val isWindowMissingFromHierarchy: Boolean = false,
+    val hasUnderlyingPrimaryAppWindow: Boolean = false
 )
 
 /**
  * Normalizes foreground application evidence from accessibility callbacks.
  * - State-change authority: uses TYPE_WINDOW_STATE_CHANGED only.
- * - Filters IME, system UI, and own overlay windows.
+ * - Filters IME, system UI, own overlay windows, and floating widgets of other apps.
  * - Recognizes own MainActivity becoming foreground as a confirmed departure.
  * - Rejects out-of-order/stale evidence via monotonic uptime watermark.
  * - Metadata-only bounded resync without reading text, hierarchy, or input.
@@ -29,6 +32,7 @@ class ForegroundTracker(
     val mainActivityClassName: String = "io.ronesec.android.ui.MainActivity",
     private val imePackageProvider: (() -> Set<String>)? = null,
     private val systemPackageProvider: ((String) -> Boolean)? = null,
+    private val protectedTargetProvider: ((String) -> Boolean)? = null,
     private val knownLauncherPackages: MutableSet<String> = mutableSetOf(
         "com.google.android.apps.nexuslauncher",
         "com.android.launcher",
@@ -138,6 +142,44 @@ class ForegroundTracker(
 
     fun isPopupWindow(className: String?): Boolean = isTransientWindow(className)
 
+    fun isFloatingWidgetClass(className: String?): Boolean {
+        if (className.isNullOrBlank()) return false
+        if (className.endsWith("Activity")) return false
+        return className.contains("Floating", ignoreCase = true) ||
+                className.contains("FloatView", ignoreCase = true) ||
+                className.contains("FloatWindow", ignoreCase = true) ||
+                className.contains("FloatBall", ignoreCase = true) ||
+                className.contains("FloatButton", ignoreCase = true) ||
+                className.contains("FloatPanel", ignoreCase = true) ||
+                className.contains("Overlay", ignoreCase = true) ||
+                className.contains("Bubble", ignoreCase = true) ||
+                className.contains("ChatHead", ignoreCase = true) ||
+                className.contains("PipView", ignoreCase = true) ||
+                className.contains("PipWindow", ignoreCase = true) ||
+                className.contains("PictureInPicture", ignoreCase = true) ||
+                className.contains("MiniWindow", ignoreCase = true) ||
+                className.contains("HoverView", ignoreCase = true) ||
+                className.contains("Assistive", ignoreCase = true) ||
+                className.contains("EdgePanel", ignoreCase = true) ||
+                className.contains("SideBar", ignoreCase = true) ||
+                className.contains("ScreenRecorder", ignoreCase = true)
+    }
+
+    fun isGenericViewContainerClass(className: String?): Boolean {
+        if (className.isNullOrBlank()) return false
+        return className == "android.widget.FrameLayout" ||
+                className == "android.widget.LinearLayout" ||
+                className == "android.widget.RelativeLayout" ||
+                className == "android.view.ViewGroup" ||
+                className == "android.view.View" ||
+                className == "android.widget.ImageView" ||
+                className == "android.widget.TextView" ||
+                className == "android.widget.AbsoluteLayout" ||
+                className == "androidx.constraintlayout.widget.ConstraintLayout" ||
+                className == "androidx.cardview.widget.CardView" ||
+                className == "androidx.compose.ui.platform.ComposeView"
+    }
+
     fun isLauncherTaskbarNoise(className: String?): Boolean {
         if (className.isNullOrBlank()) return false
         if (className.endsWith("Activity") || className.endsWith("Launcher")) return false
@@ -175,8 +217,24 @@ class ForegroundTracker(
             return null
         }
 
-        // Filter attached sub-windows, popups, and menus
-        if (payload.isSubWindow || isTransientWindow(payload.className)) {
+        // Filter attached sub-windows, popups, menus, and floating widgets
+        if (payload.isSubWindow ||
+            payload.isFloatingWidgetWindow ||
+            isTransientWindow(payload.className) ||
+            isFloatingWidgetClass(payload.className)
+        ) {
+            return null
+        }
+
+        // Non-interactive TYPE_APPLICATION_OVERLAY widgets may emit TYPE_WINDOW_STATE_CHANGED
+        // without appearing in AccessibilityService.windows while a primary app stays active.
+        if (payload.isWindowMissingFromHierarchy &&
+            payload.hasUnderlyingPrimaryAppWindow &&
+            pkg != lastConfirmedPackage &&
+            !isLauncher(pkg) &&
+            protectedTargetProvider?.invoke(pkg) != true &&
+            isGenericViewContainerClass(payload.className)
+        ) {
             return null
         }
 
