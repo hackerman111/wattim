@@ -22,15 +22,24 @@
       --text-muted: #a3b1c6;
     }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      width: 356px;
-      max-width: 100vw;
-      padding: 16px;
+    html, body {
+      width: 360px;
+      min-width: 360px;
       background: var(--nord0);
       color: var(--nord6);
+    }
+    body {
+      padding: 16px;
       font-family: 'Plus Jakarta Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
       font-size: 13px;
       line-height: 1.4;
+    }
+    @media (hover: none) and (pointer: coarse) {
+      html, body {
+        width: 100%;
+        min-width: 0;
+        max-width: 100vw;
+      }
     }
     .icon {
       width: 16px;
@@ -94,7 +103,7 @@
     }
     .stats {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(3, 1fr);
       gap: 8px;
       margin-bottom: 12px;
     }
@@ -245,7 +254,7 @@
     }
     .pause-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(4, 1fr);
       gap: 6px;
       margin-bottom: 10px;
     }

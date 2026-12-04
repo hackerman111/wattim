@@ -447,6 +447,14 @@ class OverlayTests(OverlayHarness, unittest.TestCase):
         self.page.clock.fast_forward(16000)
         self.assertEqual(self.page.locator("#onesec-gfw-root").count(), 1)
 
+    def test_desktop_popup_keeps_full_width_under_narrow_initial_viewport(self):
+        self.page.route('**/*.js', lambda route: route.fulfill(
+            content_type='application/javascript', body=''))
+        self.page.set_viewport_size({"width": 100, "height": 600})
+        self.page.set_content((EXTENSION / "popup/popup.html").read_text())
+        width = self.page.evaluate("document.body.getBoundingClientRect().width")
+        self.assertGreaterEqual(width, 350)
+
     def test_challenge_phrase_rotates_without_consecutive_repeat(self):
         pool = ['Фраза раз для {domain}', 'Фраза два для {domain}', 'Фраза три для {domain}']
         self.load(settings={
