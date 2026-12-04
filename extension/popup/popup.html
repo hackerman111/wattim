@@ -3,66 +3,351 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>wattim</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      width: 350px; max-width: 100vw; padding: 16px;
-      background: #09090b; color: #fafafa;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    :root {
+      --nord0: #2e3440;
+      --nord1: #3b4252;
+      --nord2: #434c5e;
+      --nord3: #4c566a;
+      --nord4: #d8dee9;
+      --nord5: #e5e9f0;
+      --nord6: #eceff4;
+      --nord7: #8fbcbb;
+      --nord8: #88c0d0;
+      --nord9: #81a1c1;
+      --nord11: #bf616a;
+      --nord13: #ebcb8b;
+      --nord14: #a3be8c;
+      --text-muted: #a3b1c6;
     }
-    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #27272a; }
-    .brand { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 15px; }
-    .badge { background: rgba(244,63,94,0.15); color: #fb7185; padding: 3px 8px; border-radius: 8px; font-size: 11px; font-weight: 700; font-family: monospace; }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-    .card { background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 10px 8px; text-align: center; }
-    .val { font-size: 18px; font-weight: 900; font-family: monospace; }
-    .lbl { font-size: 10px; color: #a1a1aa; margin-top: 2px; }
-    .sec-title { font-size: 11px; font-weight: 700; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.05em; margin: 10px 0 6px; }
-    .pause-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
-    .btn-sm { min-height: 48px; min-width: 48px; background: #18181b; border: 1px solid #27272a; color: #e4e4e7; padding: 7px 4px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
-    .btn-sm:hover { border-color: #f43f5e; color: #fb7185; }
-    .site-box { background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .site-name { font-family: monospace; font-size: 12px; font-weight: 700; color: #fb7185; overflow: hidden; text-overflow: ellipsis; }
-    .btn-toggle { min-height: 48px; background: #27272a; border: 1px solid #3f3f46; color: #fff; padding: 6px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-    .btn-main { width: 100%; min-height: 48px; padding: 10px; border-radius: 10px; border: none; background: #e11d48; color: #fff; font-weight: 800; font-size: 13px; cursor: pointer; margin-top: 6px; }
-    .btn-sec { width: 100%; min-height: 48px; padding: 8px; border-radius: 10px; border: 1px solid #27272a; background: #18181b; color: #d4d4d8; font-weight: 700; font-size: 12px; cursor: pointer; margin-top: 6px; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 356px;
+      max-width: 100vw;
+      padding: 16px;
+      background: var(--nord0);
+      color: var(--nord6);
+      font-family: 'Plus Jakarta Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--nord3);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+      color: var(--nord6);
+    }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--nord1);
+      border: 1px solid var(--nord3);
+      color: var(--nord8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(163, 190, 140, 0.14);
+      border: 1px solid rgba(163, 190, 140, 0.35);
+      color: var(--nord14);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .badge.paused {
+      background: rgba(235, 203, 139, 0.14);
+      border-color: rgba(235, 203, 139, 0.35);
+      color: var(--nord13);
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stat-card {
+      background: var(--nord1);
+      border: 1px solid var(--nord3);
+      border-radius: 12px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .val {
+      font-size: 18px;
+      font-weight: 800;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+    .val-ok { color: var(--nord14); }
+    .val-frost { color: var(--nord8); }
+    .val-warn { color: var(--nord13); }
+    .lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+    .panel {
+      background: var(--nord1);
+      border: 1px solid var(--nord3);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .panel-meta {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+    }
+    .panel-icon {
+      color: var(--nord8);
+      flex-shrink: 0;
+    }
+    .panel-text {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .site-name {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--nord8);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .panel-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--nord6);
+    }
+    .panel-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .btn-toggle {
+      min-height: 48px;
+      min-width: 48px;
+      background: var(--nord2);
+      border: 1px solid var(--nord3);
+      color: var(--nord6);
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .btn-toggle:hover { border-color: var(--nord8); color: var(--nord8); }
+    .btn-toggle.tracked {
+      background: rgba(163, 190, 140, 0.14);
+      border-color: var(--nord14);
+      color: var(--nord14);
+    }
+    .btn-toggle:focus-visible,
+    .btn-sm:focus-visible,
+    .btn-sec:focus-visible,
+    .switch-input:focus-visible + .switch-track {
+      outline: 2px solid var(--nord8);
+      outline-offset: 2px;
+    }
+    .switch-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 48px;
+      min-height: 48px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .switch-input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+    }
+    .switch-track {
+      width: 44px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--nord0);
+      border: 1px solid var(--nord3);
+      position: relative;
+      display: inline-block;
+    }
+    .switch-track::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+    .switch-input:checked + .switch-track {
+      background: var(--nord8);
+      border-color: var(--nord8);
+    }
+    .switch-input:checked + .switch-track::after {
+      left: 23px;
+      background: var(--nord0);
+    }
+    .sec-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin: 12px 0 7px;
+    }
+    .pause-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .btn-sm {
+      min-height: 48px;
+      min-width: 48px;
+      background: var(--nord1);
+      border: 1px solid var(--nord3);
+      color: var(--nord5);
+      padding: 6px 4px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .btn-sm:hover { border-color: var(--nord8); color: var(--nord8); }
+    .btn-sm.resume { color: var(--nord14); border-color: rgba(163, 190, 140, 0.45); }
+    .btn-sm.resume:hover { border-color: var(--nord14); }
+    .btn-sec {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--nord3);
+      background: var(--nord2);
+      color: var(--nord6);
+      font-weight: 700;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-sec:hover { border-color: var(--nord8); color: var(--nord8); }
   </style>
 </head>
 <body>
   <div class="header">
-    <div class="brand"><span>🌿</span> WATTIM × GFW</div>
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <span>wattim</span>
+    </div>
     <div class="badge" id="statusBadge">АКТИВЕН</div>
   </div>
 
   <div class="stats">
-    <div class="card">
-      <div class="val" style="color:#34d399" id="savedCount">0</div>
+    <div class="stat-card">
+      <div class="val val-ok" id="savedCount">0</div>
       <div class="lbl">Отбито</div>
     </div>
-    <div class="card">
-      <div class="val" style="color:#38bdf8" id="savedMinutes">0м</div>
+    <div class="stat-card">
+      <div class="val val-frost" id="savedMinutes">0м</div>
       <div class="lbl">Сбережено</div>
     </div>
-    <div class="card">
-      <div class="val" style="color:#fbbf24" id="enteredCount">0</div>
+    <div class="stat-card">
+      <div class="val val-warn" id="enteredCount">0</div>
       <div class="lbl">Входов</div>
     </div>
   </div>
 
-  <div class="site-box">
-    <span class="site-name" id="currentHost">вкладка...</span>
-    <button class="btn-toggle" id="btnToggleDomain">+ Под надзор</button>
+  <div class="panel">
+    <div class="panel-meta">
+      <svg class="icon panel-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      <div class="panel-text">
+        <span class="site-name" id="currentHost">вкладка...</span>
+        <span class="panel-sub">Текущий сайт</span>
+      </div>
+    </div>
+    <button class="btn-toggle" id="btnToggleDomain" type="button">+ Под надзор</button>
   </div>
 
-  <div class="sec-title">Быстрая пауза защиты (wattim):</div>
+  <div class="panel">
+    <div class="panel-meta">
+      <svg class="icon panel-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+      <div class="panel-text">
+        <span class="panel-title">Скрывать YouTube Shorts</span>
+        <span class="panel-sub">Лента, меню и /shorts/</span>
+      </div>
+    </div>
+    <label class="switch-label" for="hideYoutubeShortsToggle" aria-label="Скрывать YouTube Shorts">
+      <input class="switch-input" type="checkbox" id="hideYoutubeShortsToggle">
+      <span class="switch-track"></span>
+    </label>
+  </div>
+
+  <div class="sec-title">Быстрая пауза защиты</div>
   <div class="pause-grid">
-    <button class="btn-sm pause-btn" data-m="15">15 мин</button>
-    <button class="btn-sm pause-btn" data-m="30">30 мин</button>
-    <button class="btn-sm pause-btn" data-m="60">1 час</button>
-    <button class="btn-sm pause-btn" data-m="0" style="color:#34d399">▶ Вкл</button>
+    <button class="btn-sm pause-btn" type="button" data-m="15">15 мин</button>
+    <button class="btn-sm pause-btn" type="button" data-m="30">30 мин</button>
+    <button class="btn-sm pause-btn" type="button" data-m="60">1 час</button>
+    <button class="btn-sm pause-btn resume" type="button" data-m="0">Вкл</button>
   </div>
 
-  <button class="btn-sec" id="openOptionsBtn">⚙️ Открыть полную панель настроек</button>
+  <button class="btn-sec" id="openOptionsBtn" type="button">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+    <span>Панель настроек</span>
+  </button>
   <script src="popup.js"></script>
 </body>
 </html>

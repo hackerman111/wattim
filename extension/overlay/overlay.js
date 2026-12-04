@@ -32,8 +32,9 @@
     "requireChallengePhrase": true,
     "challengePhrase": DEFAULT_SINGLE_CHALLENGE,
     "challengePhrases": DEFAULT_CHALLENGE_PHRASES,
-    "canvasStyle": "PULSE",
-    "themePalette": "gfw_crimson",
+    "canvasStyle": "NONE",
+    "themePalette": "nord",
+    "hideYoutubeShorts": true,
     "pauseMedia": true,
     "hapticFeedback": true,
     "touchHoldMode": false,
@@ -71,20 +72,131 @@
     ]
   };
 
-  const PALETTES = {
-    gfw_crimson: { bg: '#09090b', card: '#18181b', border: '#27272a', accent: '#f43f5e', accent2: '#fb923c', glow: 'rgba(244,63,94,0.28)', ok: '#10b981' },
-    nord: { bg: '#2e3440', card: '#3b4252', border: '#4c566a', accent: '#88c0d0', accent2: '#81a1c1', glow: 'rgba(136,192,208,0.25)', ok: '#a3be8c' },
-    catppuccin: { bg: '#1e1e2e', card: '#313244', border: '#45475a', accent: '#cba6f7', accent2: '#b4befe', glow: 'rgba(203,166,247,0.25)', ok: '#a6e3a1' },
-    dracula: { bg: '#282a36', card: '#44475a', border: '#6272a4', accent: '#bd93f9', accent2: '#ff79c6', glow: 'rgba(189,147,249,0.25)', ok: '#50fa7b' },
-    gruvbox: { bg: '#282828', card: '#3c3836', border: '#504945', accent: '#fabd2f', accent2: '#fe8019', glow: 'rgba(250,189,47,0.25)', ok: '#b8bb26' },
-    tokyo_night: { bg: '#1a1b26', card: '#24283b', border: '#414868', accent: '#7aa2f7', accent2: '#bb9af7', glow: 'rgba(122,162,247,0.25)', ok: '#9ece6a' },
-    cyber_terminal: { bg: '#0a0e14', card: '#131924', border: '#238636', accent: '#00ff66', accent2: '#00cc55', glow: 'rgba(0,255,102,0.25)', ok: '#00ff66' }
+  const NORD_PALETTE = {
+    bg: '#2e3440',
+    card: '#3b4252',
+    surfaceAlt: '#434c5e',
+    inputBg: '#2e3440',
+    border: '#4c566a',
+    borderStrong: '#616e88',
+    text: '#eceff4',
+    textSub: '#d8dee9',
+    textMuted: '#a3b1c6',
+    accent: '#88c0d0',
+    accent2: '#81a1c1',
+    accentText: '#2e3440',
+    warn: '#ebcb8b',
+    warnBg: 'rgba(235, 203, 139, 0.12)',
+    warnBorder: 'rgba(235, 203, 139, 0.35)',
+    danger: '#bf616a',
+    dangerText: '#e89aa2',
+    ok: '#a3be8c',
+    okText: '#2e3440'
   };
+
+  const PALETTES = {
+    nord: NORD_PALETTE,
+    catppuccin: { ...NORD_PALETTE, bg: '#1e1e2e', card: '#313244', surfaceAlt: '#3b3d52', inputBg: '#1e1e2e', border: '#45475a', accent: '#cba6f7', accent2: '#b4befe', ok: '#a6e3a1' },
+    dracula: { ...NORD_PALETTE, bg: '#282a36', card: '#44475a', surfaceAlt: '#4d5066', inputBg: '#282a36', border: '#6272a4', accent: '#bd93f9', accent2: '#ff79c6', ok: '#50fa7b' },
+    gruvbox: { ...NORD_PALETTE, bg: '#282828', card: '#3c3836', surfaceAlt: '#484340', inputBg: '#282828', border: '#504945', accent: '#fabd2f', accent2: '#fe8019', ok: '#b8bb26' },
+    tokyo_night: { ...NORD_PALETTE, bg: '#1a1b26', card: '#24283b', surfaceAlt: '#2f3549', inputBg: '#1a1b26', border: '#414868', accent: '#7aa2f7', accent2: '#bb9af7', ok: '#9ece6a' },
+    cyber_terminal: { ...NORD_PALETTE, bg: '#0a0e14', card: '#131924', surfaceAlt: '#1b2333', inputBg: '#0a0e14', border: '#238636', accent: '#00ff66', accent2: '#00cc55', ok: '#00ff66' }
+  };
+
+  const IS_YOUTUBE = /(^|\.)youtube\.com$/i.test(window.location.hostname);
+  const YOUTUBE_SHORTS_CSS = `
+    ytd-reel-shelf-renderer,
+    ytd-rich-shelf-renderer[is-shorts],
+    ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+    ytd-rich-section-renderer:has(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2),
+    grid-shelf-view-model:has(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2, a[href^="/shorts/"]),
+    ytd-rich-item-renderer:has(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2, a[href^="/shorts/"]),
+    ytd-video-renderer:has(a[href^="/shorts/"]),
+    ytd-compact-video-renderer:has(a[href^="/shorts/"]),
+    ytd-grid-video-renderer:has(a[href^="/shorts/"]),
+    ytd-reel-item-renderer,
+    ytm-shorts-lockup-view-model,
+    ytm-shorts-lockup-view-model-v2,
+    ytd-guide-entry-renderer:has(a[title="Shorts"]),
+    ytd-guide-entry-renderer:has(a[href="/shorts/"]),
+    ytd-mini-guide-entry-renderer:has(a[title="Shorts"]),
+    ytd-mini-guide-entry-renderer:has(a[href="/shorts/"]),
+    yt-tab-shape[tab-title="Shorts"],
+    tp-yt-paper-tab:has(a[href*="/shorts"]),
+    ytm-reel-shelf-renderer,
+    ytm-pivot-bar-item-renderer:has(.pivot-shorts),
+    ytm-rich-section-renderer:has(ytm-reel-shelf-renderer, ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2),
+    ytm-video-with-context-renderer:has(a[href^="/shorts/"]),
+    ytm-compact-video-renderer:has(a[href^="/shorts/"]) {
+      display: none !important;
+    }
+  `;
+
+  let shortsStyleSheet = null;
+  let shortsStyleFallbackEl = null;
+  let shortsBlockingEnabled = false;
+
+  function redirectIfShortsUrl() {
+    if (!IS_YOUTUBE || !shortsBlockingEnabled) return false;
+    const path = window.location.pathname || '';
+    if (path === '/shorts' || path.startsWith('/shorts/')) {
+      const match = path.match(/^\/shorts\/([^/?#]+)/);
+      if (match && match[1]) {
+        const params = new URLSearchParams(window.location.search || '');
+        params.set('v', match[1]);
+        window.location.replace('/watch?' + params.toString());
+      } else {
+        window.location.replace('/');
+      }
+      return true;
+    }
+    return false;
+  }
+
+  // Zero-CPU YouTube Shorts filter: mounts one constructable stylesheet (O(1), no MutationObserver).
+  function syncYoutubeShortsHiding(enabled) {
+    if (!IS_YOUTUBE) return;
+    const next = Boolean(enabled);
+    shortsBlockingEnabled = next;
+    if (next) {
+      if (typeof CSSStyleSheet === 'function' && 'adoptedStyleSheets' in document) {
+        if (!shortsStyleSheet) {
+          try {
+            shortsStyleSheet = new CSSStyleSheet();
+            shortsStyleSheet.replaceSync(YOUTUBE_SHORTS_CSS);
+          } catch (e) {
+            shortsStyleSheet = null;
+          }
+        }
+        if (shortsStyleSheet && !document.adoptedStyleSheets.includes(shortsStyleSheet)) {
+          try {
+            document.adoptedStyleSheets = [...document.adoptedStyleSheets, shortsStyleSheet];
+          } catch (e) {}
+        }
+      } else if (!shortsStyleFallbackEl) {
+        const styleEl = document.createElement('style');
+        styleEl.id = 'wattim-hide-yt-shorts';
+        styleEl.textContent = YOUTUBE_SHORTS_CSS;
+        (document.head || document.documentElement).appendChild(styleEl);
+        shortsStyleFallbackEl = styleEl;
+      }
+      redirectIfShortsUrl();
+    } else {
+      if (shortsStyleSheet && 'adoptedStyleSheets' in document) {
+        try {
+          document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== shortsStyleSheet);
+        } catch (e) {}
+      }
+      if (shortsStyleFallbackEl) {
+        shortsStyleFallbackEl.remove();
+        shortsStyleFallbackEl = null;
+      }
+    }
+  }
 
   let currentSettings = FALLBACK_SETTINGS;
   let hudInterval = null;
   let hudVisibilityHandler = null;
-  let hiddenAtTimestamp = null;
   let activePassUntil = 0;
   let activeIntention = '';
   let activeDomainKey = '';
@@ -273,6 +385,12 @@
     }, (res) => {
       if (chrome.runtime.lastError || !res || version !== evaluationVersion || url !== location.href) return;
       if (res.settings) currentSettings = res.settings;
+      if (IS_YOUTUBE) {
+        const shouldHideShorts = res.hideYoutubeShorts !== undefined
+          ? Boolean(res.hideYoutubeShorts)
+          : Boolean(res.settings && res.settings.hideYoutubeShorts);
+        syncYoutubeShortsHiding(shouldHideShorts);
+      }
 
       if (res.shouldIntervene) {
         showInterventionOverlay(res, forceReintervene);
@@ -290,7 +408,7 @@
     clearActiveHud();
 
     const s = evalData.settings || currentSettings;
-    const pal = PALETTES[s.themePalette] || PALETTES.gfw_crimson;
+    const pal = PALETTES[s.themePalette] || PALETTES.nord;
     const domainKey = evalData.domainKey || normalizeHost(window.location.hostname);
     const totalWaitSec = evalData.waitSec || s.baseDelay || 10;
     const attemptNumber = evalData.attemptNumber || 1;
@@ -365,160 +483,171 @@
     const shadow = frameDoc.body.attachShadow({ mode: 'open' });
 
     // Construct in the frame's document so site CSP cannot block an inline style tag.
+    // Zero animations / transitions / will-change for minimal CPU & compositor overhead.
     const stylesheet = new hostEl.contentWindow.CSSStyleSheet();
     stylesheet.replaceSync(`
         *, *::before, *::after { box-sizing: border-box; }
         .overlay {
           position: fixed; inset: 0; width: 100vw; height: 100dvh;
           contain: strict;
-          font-family: 'Inter', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+          font-family: 'Plus Jakarta Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
           -webkit-tap-highlight-color: transparent;
-          background: ${pal.bg}; color: #fafafa;
+          background: ${pal.bg}; color: ${pal.text};
           display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-          padding: calc(16px + env(safe-area-inset-top, 0px)) 20px calc(20px + env(safe-area-inset-bottom, 0px));
+          padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px));
           text-align: center; user-select: none; overflow-y: auto; overscroll-behavior: contain;
         }
         .ambient {
-          position: fixed; inset: 0; margin: auto;
-          width: min(64vmin, 420px); height: min(64vmin, 420px);
-          pointer-events: none; z-index: 0; contain: strict;
-          border-radius: 50%; background: radial-gradient(circle, ${pal.glow}, transparent 70%);
-          will-change: transform, opacity;
-          animation: breathe 8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
-        }
-        .ambient.fill {
-          inset: auto 0 0; width: 100vw; height: 60vh; border-radius: 0;
-          background: linear-gradient(transparent, ${pal.glow}); transform-origin: bottom;
-        }
-        .ambient.orbit { background: none; border: 3px dotted ${pal.accent}; opacity: 0.4; }
-        .ambient.paused { animation: none; display: none; will-change: auto; }
-        .ambient.hidden, .ambient.hold-paused { animation-play-state: paused; will-change: auto; }
-        @keyframes breathe {
-          0%, 100% { transform: translate3d(0, 0, 0) scale(0.72); opacity: 0.36; }
-          50% { transform: translate3d(0, 0, 0) scale(1.08); opacity: 0.88; }
-        }
-        @keyframes ring-breathe {
-          0%, 100% { transform: translate3d(0, 0, 0) scale(0.88); opacity: 0.68; }
-          50% { transform: translate3d(0, 0, 0) scale(1.16); opacity: 1; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .ambient, .ring { animation: none; transition: none; will-change: auto; }
+          display: none;
         }
         .card-wrap {
-          position: relative; z-index: 2; width: 100%; max-width: 520px;
+          position: relative; z-index: 2; width: 100%; max-width: 500px;
           flex-shrink: 0; margin-block: auto; overflow-wrap: anywhere;
           contain: layout style;
           background: ${pal.card};
-          border: 1px solid ${pal.border}; border-radius: 24px;
-          padding: 24px 22px; box-shadow: 0 12px 28px rgba(0,0,0,0.45);
+          border: 1px solid ${pal.border};
+          border-top: 3px solid ${isHardBlock ? pal.danger : pal.accent};
+          border-radius: 18px;
+          padding: 26px 24px 22px;
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
           display: flex; flex-direction: column; align-items: center;
         }
         .badge {
-          display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px;
+          display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
           padding: 6px 14px; border-radius: 999px; contain: layout style paint;
-          background: #09090b; border: 1px solid ${pal.border};
-          font-size: 12px; font-family: monospace; color: #d4d4d8; margin-bottom: 14px;
+          background: ${pal.bg}; border: 1px solid ${pal.border};
+          font-size: 12px; font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+          color: ${pal.textSub}; margin-bottom: 18px;
         }
+        .badge-dot { color: ${pal.borderStrong}; }
+        .badge-title-wrap { display: inline-flex; align-items: center; gap: 6px; }
+        .attempt-label { color: ${pal.warn}; }
+        .gate-hdr-warn { color: ${pal.warn}; }
+        .footer-shield-icon { color: ${pal.ok}; }
+        .icon { width: 16px; height: 16px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+        .icon-sm { width: 14px; height: 14px; }
         .orb-wrap {
-          position: relative; width: 112px; height: 112px; contain: layout style paint;
-          display: flex; align-items: center; justify-content: center; margin-bottom: 8px;
+          position: relative; width: 104px; height: 104px; contain: layout style paint;
+          display: flex; align-items: center; justify-content: center; margin-bottom: 10px;
           cursor: pointer; touch-action: none;
         }
         .ring {
           position: absolute; inset: 0; border-radius: 999px;
-          border: 2.5px solid ${pal.accent};
-          will-change: transform, opacity;
-          animation: ring-breathe 8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
-          transition: border-color 0.25s ease;
-        }
-        .ring.hidden, .ring.hold-paused {
-          animation-play-state: paused; will-change: auto;
+          border: 2px solid ${pal.accent};
         }
         .ring.idle {
-          animation: none; transition: none; will-change: auto;
-          transform: translate3d(0, 0, 0) scale(1); opacity: 1;
+          border-color: ${pal.ok};
         }
         .timer-circle {
           width: 82px; height: 82px; border-radius: 999px;
-          background: #09090b; border: 1px solid ${pal.border};
+          background: ${pal.bg}; border: 1px solid ${pal.border};
           display: flex; align-items: center; justify-content: center;
-          font-size: 28px; font-weight: 900; font-family: monospace;
+          font-size: 28px; font-weight: 800; color: ${pal.text};
+          font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
           font-variant-numeric: tabular-nums;
         }
         .breath-lbl {
-          font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
-          color: ${pal.accent}; font-weight: 800; margin-bottom: 12px;
+          font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+          color: ${pal.accent}; font-weight: 700; margin-bottom: 14px;
         }
         h1 {
-          font-size: clamp(19px, 4.2vw, 27px);
-          font-weight: 900; line-height: 1.25; margin: 0 0 8px 0; color: #ffffff;
+          font-size: clamp(19px, 4vw, 24px);
+          font-weight: 700; letter-spacing: -0.02em; line-height: 1.3;
+          margin: 0 0 8px 0; color: ${pal.text};
         }
         p.sub {
-          font-size: 13px; color: #a1a1aa; margin: 0 0 16px 0; line-height: 1.45;
+          font-size: 14px; color: ${pal.textMuted}; margin: 0 0 18px 0; line-height: 1.5;
+          max-width: 42ch;
         }
-        .controls { width: 100%; display: none; flex-direction: column; gap: 10px; margin-top: 4px; }
+        .controls { width: 100%; display: none; flex-direction: column; gap: 12px; margin-top: 2px; }
         .branch { display: contents; }
         .gate-box {
-          background: #09090b; border: 1px solid ${pal.border}; border-radius: 14px;
-          padding: 11px 13px; text-align: left; contain: layout style paint;
+          background: ${pal.bg}; border: 1px solid ${pal.border}; border-radius: 12px;
+          padding: 12px 14px; text-align: left; contain: layout style paint;
         }
         .gate-hdr {
           display: flex; justify-content: space-between; align-items: center; gap: 8px;
-          font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
-          color: #a1a1aa; margin-bottom: 6px;
+          font-size: 11px; font-weight: 700; letter-spacing: 0.03em;
+          color: ${pal.textSub}; margin-bottom: 8px;
         }
+        .gate-hdr-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
         .gate-status {
-          font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0;
+          font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0;
+          color: ${pal.textMuted};
         }
         .phrase-target {
-          font-family: monospace; font-size: 13px; font-weight: 700; color: #fde68a;
-          background: rgba(245, 158, 11, 0.1); border: 1px dashed rgba(245, 158, 11, 0.35);
-          padding: 7px 10px; border-radius: 9px; margin-bottom: 8px; user-select: none;
+          font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 13px; font-weight: 600; color: ${pal.warn};
+          background: ${pal.warnBg}; border: 1px dashed ${pal.warnBorder};
+          padding: 8px 11px; border-radius: 8px; margin-bottom: 10px; user-select: none;
+          line-height: 1.45;
         }
         .input {
-          width: 100%; min-height: 48px; padding: 11px 12px; border-radius: 10px; user-select: text;
-          background: #18181b; border: 1px solid #3f3f46; color: #fff; font-size: 16px; outline: none;
-          font-family: inherit;
+          width: 100%; min-height: 48px; padding: 11px 13px; border-radius: 10px; user-select: text;
+          background: ${pal.card}; border: 1px solid ${pal.border}; color: ${pal.text};
+          font-size: 16px; outline: none; font-family: inherit;
         }
-        .input:focus { border-color: ${pal.accent}; }
-        .dur-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; font-size: 12px; color: #a1a1aa; margin: 4px 0; }
+        .input::placeholder { color: ${pal.textMuted}; opacity: 0.85; }
+        .input:focus { border-color: ${pal.accent}; box-shadow: 0 0 0 2px rgba(136, 192, 208, 0.28); }
+        .dur-row {
+          display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center;
+          font-size: 12px; color: ${pal.textMuted}; margin: 2px 0;
+        }
         .dur-btn {
-          min-width: 48px; min-height: 48px; padding: 5px 13px; border-radius: 10px; border: 1px solid #3f3f46;
-          background: #09090b; color: #e4e4e7; cursor: pointer; font-weight: 700; font-size: 12px; font-family: inherit;
+          min-width: 56px; min-height: 48px; padding: 6px 14px; border-radius: 10px;
+          border: 1px solid ${pal.border}; background: ${pal.bg}; color: ${pal.textSub};
+          cursor: pointer; font-weight: 700; font-size: 12px; font-family: inherit;
         }
-        .dur-btn.active { background: ${pal.accent}; border-color: ${pal.accent}; color: #09090b; }
+        .dur-btn:hover { border-color: ${pal.accent}; color: ${pal.text}; }
+        .dur-btn:focus-visible { outline: 2px solid ${pal.accent}; outline-offset: 2px; }
+        .dur-btn.active { background: ${pal.accent}; border-color: ${pal.accent}; color: ${pal.accentText}; }
         .btn-work {
-          width: 100%; min-height: 48px; padding: 13px 18px; border-radius: 14px; border: none;
-          background: ${pal.ok}; color: #052e16; font-weight: 800; font-size: 14px; font-family: inherit;
-          cursor: pointer;
+          width: 100%; min-height: 48px; padding: 12px 18px; border-radius: 12px; border: none;
+          background: ${pal.ok}; color: ${pal.okText}; font-weight: 700; font-size: 14px; font-family: inherit;
+          cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
         }
+        .btn-work:hover { filter: brightness(1.06); }
+        .btn-work:focus-visible { outline: 2px solid ${pal.text}; outline-offset: 2px; }
         .btn-enter {
-          width: 100%; min-height: 48px; padding: 11px 16px; border-radius: 14px; border: 1px solid #27272a;
-          background: #09090b; color: #d4d4d8; font-weight: 600; font-size: 13px; font-family: inherit; cursor: pointer;
+          width: 100%; min-height: 48px; padding: 11px 16px; border-radius: 12px;
+          border: 1px solid ${pal.border}; background: ${pal.bg}; color: ${pal.textSub};
+          font-weight: 600; font-size: 13px; font-family: inherit; cursor: pointer;
+          display: inline-flex; align-items: center; justify-content: center; gap: 6px;
         }
-        .btn-enter:disabled { opacity: 0.35; cursor: not-allowed; }
+        .btn-enter:hover:not(:disabled) { border-color: ${pal.accent2}; color: ${pal.text}; }
+        .btn-enter:focus-visible { outline: 2px solid ${pal.accent}; outline-offset: 2px; }
+        .btn-enter:disabled { opacity: 0.42; cursor: not-allowed; }
         .footer-stats {
-          margin-top: 14px; font-size: 11px; color: #71717a; font-family: monospace;
+          margin-top: 16px; padding-top: 12px; width: 100%; border-top: 1px solid ${pal.border};
+          font-size: 12px; color: ${pal.textMuted};
+          font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-variant-numeric: tabular-nums;
+          display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;
           contain: layout style paint;
         }
+        .footer-stats strong { color: ${pal.text}; font-weight: 700; }
     `);
     shadow.adoptedStyleSheets = [stylesheet];
     shadow.innerHTML = `
       <div class="overlay" id="ov-wrap">
-        <div class="ambient" id="ambient"></div>
+        <div class="ambient" id="ambient" aria-hidden="true"></div>
         <div class="card-wrap">
           <div class="badge">
-            <strong id="badge-title"></strong>
-            <span>•</span>
+            <span class="badge-title-wrap">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <strong id="badge-title"></strong>
+            </span>
+            <span class="badge-dot" aria-hidden="true">/</span>
             <span id="domain-name"></span>
-            <span>•</span>
-            <span style="color:#fbbf24" id="attempt-label"></span>
+            <span class="badge-dot" aria-hidden="true">/</span>
+            <span class="attempt-label" id="attempt-label"></span>
           </div>
 
           <div class="branch" id="hard-content">
             <h1 id="hard-title"></h1>
             <p class="sub">Сейчас действует режим строгой блокировки (Hard Block). Вход отключён до окончания рабочего окна.</p>
-            <button class="btn-work" id="btn-quit-hard"></button>
+            <button class="btn-work" id="btn-quit-hard" type="button"></button>
           </div>
           <div class="branch" id="normal-content">
             <div class="orb-wrap" id="orb-touch">
@@ -532,7 +661,10 @@
             <div class="controls" id="unlock-box">
                 <div class="gate-box" id="challenge-gate">
                   <div class="gate-hdr">
-                    <span style="color:#fcd34d">⌨️ Шаг 1: Напечатай проверочную фразу (без Ctrl+V)</span>
+                    <span class="gate-hdr-title gate-hdr-warn">
+                      <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
+                      <span>Шаг 1: Проверочная фраза (без Ctrl+V)</span>
+                    </span>
                     <span class="gate-status" id="chal-status">Ожидание</span>
                   </div>
                   <div class="phrase-target"></div>
@@ -540,7 +672,10 @@
                 </div>
                 <div class="gate-box" id="intention-gate">
                   <div class="gate-hdr">
-                    <span id="int-label">🎯 Шаг 2: Конкретная причина входа (мин. 8 симв.)</span>
+                    <span class="gate-hdr-title">
+                      <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>
+                      <span id="int-label">Шаг 2: Конкретная причина входа (мин. 8 симв.)</span>
+                    </span>
                     <span class="gate-status" id="int-status">0 / 8 симв.</span>
                   </div>
                   <input class="input" id="intention-input" autocomplete="off" placeholder="Зачем ты сюда идёшь? (не менее 8 символов)" />
@@ -548,21 +683,31 @@
 
               <div class="dur-row">
                 <span>Пустить на:</span>
-                <button class="dur-btn" data-m="2">2 мин</button>
-                <button class="dur-btn active" id="default-duration"></button>
-                <button class="dur-btn" data-m="15">15 мин</button>
+                <button class="dur-btn" type="button" data-m="2">2 мин</button>
+                <button class="dur-btn active" type="button" id="default-duration"></button>
+                <button class="dur-btn" type="button" data-m="15">15 мин</button>
               </div>
-              <button class="btn-work" id="btn-quit-2">💪 Закрыть вкладку и пойти работать</button>
-              <button class="btn-enter" id="btn-proceed" disabled>
-                Всё равно пустить на сайт (без перезагрузки) →
+              <button class="btn-work" id="btn-quit-2" type="button">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                <span>Закрыть вкладку и пойти работать</span>
+              </button>
+              <button class="btn-enter" id="btn-proceed" type="button" disabled>
+                <span>Всё равно пустить на сайт</span>
+                <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
               </button>
             </div>
 
-            <button class="btn-work" id="btn-quit-1">💪 Я передумал, закрыть вкладку</button>
+            <button class="btn-work" id="btn-quit-1" type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Я передумал, закрыть вкладку</span>
+            </button>
           </div>
 
           <div class="footer-stats">
-            🌿 Отбито импульсов: <strong id="saved-count"></strong> · Сбережено: <strong id="saved-minutes"></strong>
+            <svg class="icon icon-sm footer-shield-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Отбито: <strong id="saved-count"></strong></span>
+            <span aria-hidden="true">·</span>
+            <span>Сбережено: <strong id="saved-minutes"></strong></span>
           </div>
         </div>
       </div>
@@ -570,27 +715,13 @@
 
     const setText = (id, value) => { shadow.getElementById(id).textContent = value; };
     const badgeTitleEl = shadow.getElementById('badge-title');
-    badgeTitleEl.textContent = isHardBlock ? '🔒 HARD BLOCK' : isReintervention ? '⏰ ЛИМИТ ИСТЁК' : '🛑 СТОП-КРАН';
-    badgeTitleEl.style.color = pal.accent;
+    badgeTitleEl.textContent = isHardBlock ? 'HARD BLOCK' : isReintervention ? 'ЛИМИТ ИСТЁК' : 'СТОП-КРАН';
+    badgeTitleEl.style.color = isHardBlock ? pal.dangerText : pal.accent;
     setText('domain-name', domainKey);
     setText('attempt-label', `Попытка #${attemptNumber} (${totalWaitSec}с)`);
     const stats = evalData.stats || {};
     setText('saved-count', stats.savedCount || 0);
     setText('saved-minutes', `${stats.savedMinutes || 0} мин`);
-
-    const ambient = shadow.getElementById('ambient');
-    const ringRef = shadow.getElementById('ring');
-    if (s.canvasStyle === 'FILL') ambient.classList.add('fill');
-    else if (s.canvasStyle === 'ZEN_ORBIT') ambient.classList.add('orbit');
-    if (isHardBlock) ambient.classList.add('paused');
-
-    const updateAnimationVisibility = () => {
-      const hidden = document.hidden;
-      ambient.classList.toggle('hidden', hidden);
-      if (ringRef) ringRef.classList.toggle('hidden', hidden);
-    };
-    document.addEventListener('visibilitychange', updateAnimationVisibility);
-    updateAnimationVisibility();
 
     let cdInterval = null;
     const stopOverlayWork = () => {
@@ -602,9 +733,7 @@
         cancelAnimationFrame(vpRafId);
         vpRafId = 0;
       }
-      ambient.classList.add('paused');
       document.removeEventListener('play', onMediaPlay, true);
-      document.removeEventListener('visibilitychange', updateAnimationVisibility);
       if (viewport) {
         viewport.removeEventListener('resize', scheduleViewportUpdate);
         viewport.removeEventListener('scroll', scheduleViewportUpdate);
@@ -627,7 +756,7 @@
     if (isHardBlock) {
       shadow.getElementById('normal-content').remove();
       setText('hard-title', `Сайт заблокирован расписанием «${evalData.scheduleName || 'Фокус'}»`);
-      setText('btn-quit-hard', `💪 Закрыть вкладку и работать (${stats.savedMinutes || 0} мин сбережено)`);
+      setText('btn-quit-hard', `Закрыть вкладку и работать (${stats.savedMinutes || 0} мин сбережено)`);
       shadow.getElementById('btn-quit-hard').addEventListener('click', quitHandler);
       return;
     }
@@ -643,16 +772,16 @@
     const proceedBtn = shadow.getElementById('btn-proceed');
 
     timerEl.textContent = String(totalWaitSec);
-    breathEl.textContent = s.touchHoldMode ? '👆 Удерживай круг пальцем...' : 'Глубокий вдох...';
+    breathEl.textContent = s.touchHoldMode ? 'Удерживай круг пальцем' : 'Спокойная пауза';
     setText('roast-text', roastText);
     setText('visit-description', isReintervention
-      ? 'Твой лимит времени на сайте истёк! Закроем вкладку или тебя снова засосало в думскроллинг?'
-      : 'Пока идёт таймер, спроси себя: ты открыл этот сайт по делу или на чистом рефлексе?');
+      ? 'Твой лимит времени на сайте истёк. Закроем вкладку или тебя снова затягивает в ленту?'
+      : 'Пока идёт таймер, спроси себя: ты открыл этот сайт по делу или на рефлексе?');
     shadow.querySelector('.phrase-target').textContent = expectedChallenge;
     if (!s.requireChallengePhrase) shadow.getElementById('challenge-gate').remove();
     if (!s.requireIntention) shadow.getElementById('intention-gate').remove();
     else if (minIntLen !== 8) {
-      setText('int-label', `🎯 Шаг 2: Конкретная причина входа (мин. ${minIntLen} симв.)`);
+      setText('int-label', `Шаг 2: Конкретная причина входа (мин. ${minIntLen} симв.)`);
       setText('int-status', `0 / ${minIntLen} симв.`);
     }
     const defaultMinutes = s.reinterventionMinutes || 5;
@@ -665,21 +794,11 @@
     let elapsedBreathSec = 0;
     let isHolding = false;
 
-    const syncHoldPause = (paused) => {
-      ambient.classList.toggle('hold-paused', paused);
-      ringEl.classList.toggle('hold-paused', paused);
-    };
-
-    if (s.touchHoldMode) {
-      syncHoldPause(true);
-    }
-
     const setHold = (val) => {
       if (isHolding === val) return;
       isHolding = val;
       if (s.touchHoldMode) {
         ringEl.style.borderColor = val ? pal.ok : pal.accent;
-        syncHoldPause(!val);
       }
     };
     orbTouch.addEventListener('touchstart', (e) => { e.preventDefault(); setHold(true); }, { passive: false });
@@ -697,7 +816,7 @@
 
     cdInterval = setInterval(() => {
       if (s.touchHoldMode && !isHolding) {
-        setBreathLabel('👆 Удерживай палец на круге...');
+        if (!document.hidden) setBreathLabel('Удерживай палец на круге');
         return;
       }
       remaining--;
@@ -705,20 +824,21 @@
       if (remaining <= 0) {
         clearInterval(cdInterval);
         cdInterval = null;
-        ambient.classList.add('paused');
         ringEl.classList.add('idle');
         timerEl.textContent = '0';
-        setBreathLabel('Осознанный выбор 🌿');
+        setBreathLabel('Осознанный выбор');
         vibrateDevice([40, 60, 40]);
         unlockBox.style.display = 'flex';
         btnQuit1.style.display = 'none';
         return;
       }
-      timerEl.textContent = String(remaining);
-      const isInhalePhase = (elapsedBreathSec % 8) < 4;
-      setBreathLabel(isInhalePhase ? 'Глубокий вдох...' : 'Медленный выдох...');
-      if (!document.hidden && elapsedBreathSec % 4 === 0) {
-        vibrateDevice(20);
+      if (!document.hidden) {
+        timerEl.textContent = String(remaining);
+        const isInhalePhase = (elapsedBreathSec % 8) < 4;
+        setBreathLabel(isInhalePhase ? 'Глубокий вдох' : 'Медленный выдох');
+        if (elapsedBreathSec % 4 === 0) {
+          vibrateDevice(20);
+        }
       }
     }, 1000);
 
@@ -759,8 +879,8 @@
       const val = challengeInput.value.trim();
       chalOk = val.length === expectedChallengeLen && val.toLowerCase() === expectedChallengeLower;
       if (chalStatusEl) {
-        const nextText = chalOk ? '✓ Совпало' : `${val.length} / ${expectedChallengeLen}`;
-        const nextColor = chalOk ? '#34d399' : '#fbbf24';
+        const nextText = chalOk ? 'Совпало' : `${val.length} / ${expectedChallengeLen}`;
+        const nextColor = chalOk ? pal.ok : pal.warn;
         if (nextText !== lastChalText) {
           lastChalText = nextText;
           chalStatusEl.textContent = nextText;
@@ -778,11 +898,11 @@
       intOk = isMeaningfulIntention(val, minIntLen);
       if (intStatusEl) {
         const nextText = intOk
-          ? `✓ ${val.length} симв.`
+          ? `${val.length} симв.`
           : val.length >= minIntLen
             ? 'Нужны осмысленные слова'
             : `${val.length} / ${minIntLen} симв.`;
-        const nextColor = intOk ? '#34d399' : '#fb7185';
+        const nextColor = intOk ? pal.ok : pal.dangerText;
         if (nextText !== lastIntText) {
           lastIntText = nextText;
           intStatusEl.textContent = nextText;
@@ -841,12 +961,12 @@
       hud = document.createElement('div');
       hud.id = 'onesec-gfw-hud';
       // Avoid backdrop-filter on a fixed overlay over playing videos/scrolling feeds (high GPU cost).
-      hud.style.cssText = 'position:fixed;top:calc(12px + env(safe-area-inset-top, 0px));right:12px;z-index:2147483646;background:rgba(9,9,11,0.95);border:1px solid #3f3f46;color:#fafafa;padding:7px 13px;border-radius:999px;font-family:monospace;font-size:12px;font-variant-numeric:tabular-nums;box-shadow:0 6px 16px rgba(0,0,0,0.4);contain:layout style paint;touch-action:none;user-select:none;cursor:grab;transform:translate3d(0,0,0);';
+      hud.style.cssText = 'position:fixed;top:calc(12px + env(safe-area-inset-top, 0px));right:12px;z-index:2147483646;background:rgba(46,52,64,0.96);border:1px solid #4c566a;color:#eceff4;padding:7px 14px;border-radius:999px;font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;font-variant-numeric:tabular-nums;box-shadow:0 6px 18px rgba(0,0,0,0.32);contain:layout style paint;touch-action:none;user-select:none;cursor:grab;transform:translate3d(0,0,0);';
       const time = document.createElement('strong');
-      time.style.color = '#fb7185';
+      time.style.color = '#88c0d0';
       const intention = document.createElement('span');
-      intention.style.color = '#d4d4d8';
-      hud.append(time, document.createTextNode(' • '), intention);
+      intention.style.color = '#d8dee9';
+      hud.append(time, document.createTextNode(' · '), intention);
       document.documentElement.appendChild(hud);
 
       let startTouchY = 0;
@@ -900,7 +1020,7 @@
       const totalSec = Math.ceil(leftMs / 1000);
       const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
       const s = String(totalSec % 60).padStart(2, '0');
-      const nextText = `⏱ ${m}:${s}`;
+      const nextText = `${m}:${s}`;
       if (nextText !== lastTimeText) {
         lastTimeText = nextText;
         time.textContent = nextText;
@@ -926,23 +1046,18 @@
     syncHudTimer();
   }
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-      hiddenAtTimestamp = Date.now();
-    } else if (document.visibilityState === 'visible') {
-      if (!hiddenAtTimestamp || !currentSettings.tabBlurResetSec) return;
-      const awaySec = (Date.now() - hiddenAtTimestamp) / 1000;
-      hiddenAtTimestamp = null;
-      if (awaySec >= currentSettings.tabBlurResetSec) {
-        checkCurrentPage(true);
-      }
-    }
-  });
+  if (IS_YOUTUBE && chrome && chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== 'local' || !changes.settings || !changes.settings.newValue) return;
+      syncYoutubeShortsHiding(Boolean(changes.settings.newValue.hideYoutubeShorts));
+    });
+  }
 
   chrome.runtime.onMessage.addListener((message) => {
     if (!message || message.type !== 'PAGE_URL_CHANGED') return;
     if (location.href !== lastCheckedUrl) {
       lastCheckedUrl = location.href;
+      if (redirectIfShortsUrl()) return;
       checkCurrentPage(false);
     }
   });

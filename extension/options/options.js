@@ -18,6 +18,7 @@ const DEFAULT_CHALLENGE_PHRASES = [
 document.addEventListener('DOMContentLoaded', () => {
   chrome.storage.local.get(['settings'], (data) => {
     const s = data.settings || {};
+    document.getElementById('hideYoutubeShorts').checked = s.hideYoutubeShorts !== false;
     document.getElementById('requireChallengePhrase').checked = s.requireChallengePhrase !== false;
     const phrasesList = (Array.isArray(s.challengePhrases) && s.challengePhrases.length)
       ? s.challengePhrases
@@ -29,7 +30,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('baseDelay').value = s.baseDelay || 10;
     document.getElementById('reinterventionMinutes').value = s.reinterventionMinutes || 5;
     document.getElementById('backoffMode').value = s.backoffMode || 'exponential';
-    document.getElementById('canvasStyle').value = s.canvasStyle || 'PULSE';
     document.getElementById('domains').value = (s.domains || []).join(', ');
     document.getElementById('phrases').value = (s.phrases || []).join('\n');
   });
@@ -37,6 +37,9 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('saveBtn').addEventListener('click', () => {
     chrome.storage.local.get(['settings'], (data) => {
       const s = data.settings || {};
+      s.themePalette = 'nord';
+      s.canvasStyle = 'NONE';
+      s.hideYoutubeShorts = document.getElementById('hideYoutubeShorts').checked;
       s.requireChallengePhrase = document.getElementById('requireChallengePhrase').checked;
       const parsedChallengePhrases = document.getElementById('challengePhrases').value
         .split('\n').map(p => p.trim()).filter(Boolean);
@@ -46,7 +49,6 @@ document.addEventListener('DOMContentLoaded', () => {
       s.baseDelay = Math.max(3, parseInt(document.getElementById('baseDelay').value, 10) || 10);
       s.reinterventionMinutes = Math.max(1, parseInt(document.getElementById('reinterventionMinutes').value, 10) || 5);
       s.backoffMode = document.getElementById('backoffMode').value;
-      s.canvasStyle = document.getElementById('canvasStyle').value;
       s.domains = document.getElementById('domains').value.split(/[\n,]+/).map(d => d.trim().toLowerCase()).filter(Boolean);
       s.phrases = document.getElementById('phrases').value.split('\n').map(p => p.trim()).filter(Boolean);
 

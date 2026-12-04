@@ -28,8 +28,9 @@ const DEFAULT_SETTINGS = {
   "requireChallengePhrase": true,
   "challengePhrase": "Я захожу на {domain} строго по делу",
   "challengePhrases": DEFAULT_CHALLENGE_PHRASES,
-  "canvasStyle": "PULSE",
-  "themePalette": "gfw_crimson",
+  "canvasStyle": "NONE",
+  "themePalette": "nord",
+  "hideYoutubeShorts": true,
   "pauseMedia": true,
   "hapticFeedback": true,
   "touchHoldMode": false,
@@ -177,9 +178,24 @@ function calculateDelay(settings, attemptCount) {
   return Math.min(180, base + attemptCount * step);
 }
 
+function isYouTubeHost(cleanHost) {
+  return cleanHost === 'youtube.com' || cleanHost.endsWith('.youtube.com');
+}
+
+function normalizeSettings(raw) {
+  const merged = Object.assign({}, DEFAULT_SETTINGS, raw || {});
+  if (!raw || !raw.themePalette || raw.themePalette === 'gfw_crimson') {
+    merged.themePalette = 'nord';
+  }
+  if (!raw || raw.hideYoutubeShorts === undefined) {
+    merged.hideYoutubeShorts = true;
+  }
+  return merged;
+}
+
 function hydrateState(data) {
   const next = {
-    settings: data.settings || DEFAULT_SETTINGS,
+    settings: normalizeSettings(data.settings),
     stats: data.stats || defaultStats(),
     domainPasses: data.domainPasses || {},
     attemptHistory: Array.isArray(data.attemptHistory) ? data.attemptHistory : [],
@@ -218,7 +234,7 @@ if (chrome.storage && chrome.storage.onChanged) {
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== 'local' || !stateCache) return;
     if (changes.settings) {
-      stateCache.settings = changes.settings.newValue || DEFAULT_SETTINGS;
+      stateCache.settings = normalizeSettings(changes.settings.newValue);
       rebuildDomainSet(stateCache.settings);
     }
     if (changes.stats) {
@@ -245,7 +261,11 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.storage.local.get(STORAGE_KEYS, (res) => {
     const data = res || {};
     const updates = {};
-    if (!data.settings) updates.settings = DEFAULT_SETTINGS;
+    if (!data.settings) {
+      updates.settings = DEFAULT_SETTINGS;
+    } else if (data.settings.themePalette === 'gfw_crimson' || data.settings.hideYoutubeShorts === undefined) {
+      updates.settings = normalizeSettings(data.settings);
+    }
     if (!data.stats) updates.stats = defaultStats();
     if (!data.domainPasses) updates.domainPasses = {};
     if (!data.attemptHistory) updates.attemptHistory = [];
@@ -261,7 +281,8 @@ function notifyPageNavigation(details) {
   if (details.frameId !== 0) return;
   if (stateCache && details.url) {
     const cleanHost = normalizeHost(details.url);
-    if (!matchTrackedDomain(cleanHost, normalizedDomainSet)) return;
+    const shouldHideShorts = Boolean(stateCache.settings && stateCache.settings.hideYoutubeShorts && isYouTubeHost(cleanHost));
+    if (!matchTrackedDomain(cleanHost, normalizedDomainSet) && !shouldHideShorts) return;
   }
   chrome.tabs.sendMessage(details.tabId, { type: 'PAGE_URL_CHANGED' }, { frameId: 0 }, () => {
     // Restricted pages and tabs without a content script have no receiver.
@@ -308,16 +329,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'EVALUATE_SITE') {
     return withState((data) => {
       const settings = data.settings || DEFAULT_SETTINGS;
+      const hideYoutubeShorts = Boolean(settings.hideYoutubeShorts);
       const globalPauseUntil = Number(data.globalPauseUntil) || 0;
       if (globalPauseUntil > now) {
-        sendResponse({ shouldIntervene: false, isGloballyPaused: true, remainingPauseMs: globalPauseUntil - now });
+        sendResponse({
+          shouldIntervene: false,
+          isGloballyPaused: true,
+          remainingPauseMs: globalPauseUntil - now,
+          hideYoutubeShorts
+        });
         return;
       }
 
       const cleanHost = normalizeHost(msg.hostname || msg.url);
       const domainKey = matchTrackedDomain(cleanHost, normalizedDomainSet);
       if (!domainKey) {
-        sendResponse({ shouldIntervene: false });
+        sendResponse({ shouldIntervene: false, hideYoutubeShorts });
         return;
       }
 
@@ -330,7 +357,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           hasActivePass: true,
           domainKey,
           passUntil: activePass.until,
-          intention: activePass.intention || 'Осознанный визит'
+          intention: activePass.intention || 'Осознанный визит',
+          hideYoutubeShorts
         });
         return;
       }
@@ -374,6 +402,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         attemptNumber: domainAttempts + 1,
         waitSec,
         challengeTemplate,
+        hideYoutubeShorts,
         settings,
         stats
       });

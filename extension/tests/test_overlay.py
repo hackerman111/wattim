@@ -236,18 +236,20 @@ class OverlayTests(OverlayHarness, unittest.TestCase):
         self.assertEqual(self.page.evaluate("metrics.intervals"), 0)
         self.assertEqual(self.overlay.locator('#ambient').evaluate("el => el.getAnimations().length"), 0)
 
-    def test_animation_pauses_while_hidden_and_respects_reduced_motion(self):
+    def test_overlay_has_zero_animations_and_uses_nord_theme(self):
         self.load(waitSec=20)
-        self.assertEqual(self.overlay.locator('#ambient').evaluate(
-            "el => el.getAnimations()[0].playState"), "running")
-        self.page.evaluate("""() => {
-          Object.defineProperty(document, 'hidden', { configurable: true, value: true });
-          document.dispatchEvent(new Event('visibilitychange'));
+        state = self.overlay.locator('#ov-wrap').evaluate("""wrap => {
+          const allAnims = Array.from(wrap.querySelectorAll('*'))
+            .reduce((sum, el) => sum + el.getAnimations().length, wrap.getAnimations().length);
+          return {
+            bg: getComputedStyle(wrap).backgroundColor,
+            cardBg: getComputedStyle(wrap.querySelector('.card-wrap')).backgroundColor,
+            allAnims,
+          };
         }""")
-        self.assertEqual(self.overlay.locator('#ambient').evaluate(
-            "el => el.getAnimations()[0].playState"), "paused")
-        self.page.emulate_media(reduced_motion="reduce")
-        self.assertEqual(self.overlay.locator('#ambient').evaluate("el => el.getAnimations().length"), 0)
+        self.assertEqual(state['bg'], 'rgb(46, 52, 64)')
+        self.assertEqual(state['cardBg'], 'rgb(59, 66, 82)')
+        self.assertEqual(state['allAnims'], 0)
 
     def test_paste_is_still_blocked(self):
         self.load()
@@ -329,28 +331,121 @@ class OverlayTests(OverlayHarness, unittest.TestCase):
                 intention.fill(valid)
                 self.assertTrue(proceed.is_enabled(), f'Real intention {valid!r} must be accepted')
 
-    def test_breathing_ring_and_ambient_run_synchronized_smooth_keyframes(self):
-        self.load(waitSec=10)
-        timing = self.overlay.locator('#ov-wrap').evaluate("""wrap => {
-          const ambientAnim = wrap.querySelector('#ambient').getAnimations()[0];
-          const ringAnim = wrap.querySelector('#ring').getAnimations()[0];
-          return {
-            ambientState: ambientAnim?.playState,
-            ringState: ringAnim?.playState,
-            ambientDur: ambientAnim?.effect?.getTiming()?.duration,
-            ringDur: ringAnim?.effect?.getTiming()?.duration,
+    def test_youtube_shorts_are_hidden_via_css_without_polling(self):
+        self.page.route("https://www.youtube.com/**", lambda route: route.fulfill(
+            content_type="text/html",
+            body=(
+                '<html><body>'
+                '<ytd-reel-shelf-renderer id="shorts-shelf">Shorts</ytd-reel-shelf-renderer>'
+                '<ytd-rich-shelf-renderer is-shorts id="rich-shorts">Rich Shorts</ytd-rich-shelf-renderer>'
+                '<ytd-guide-entry-renderer id="shorts-nav"><a title="Shorts" href="/shorts/">Shorts</a></ytd-guide-entry-renderer>'
+                '<ytd-video-renderer id="normal-video"><a href="/watch?v=123">Regular Video</a></ytd-video-renderer>'
+                '</body></html>'
+            )
+        ))
+        self.page.goto("https://www.youtube.com/")
+        self.page.evaluate("""() => {
+          window.metrics = { intervals: 0 };
+          const interval = window.setInterval;
+          window.setInterval = (...args) => { metrics.intervals++; return interval(...args); };
+          window.storageListeners = [];
+          window.chrome = {
+            runtime: {
+              onMessage: { addListener() {} },
+              sendMessage(msg, cb) {
+                if (msg.type === 'EVALUATE_SITE') {
+                  cb({ shouldIntervene: false, hideYoutubeShorts: true });
+                }
+              }
+            },
+            storage: {
+              onChanged: { addListener(fn) { window.storageListeners.push(fn); } }
+            }
           };
         }""")
-        self.assertEqual(timing['ambientState'], 'running')
-        self.assertEqual(timing['ringState'], 'running')
-        self.assertEqual(timing['ambientDur'], 8000)
-        self.assertEqual(timing['ringDur'], 8000)
+        self.page.add_script_tag(path=str(EXTENSION / "overlay/overlay.js"))
+        visibility = self.page.evaluate("""() => ({
+          shelf: getComputedStyle(document.getElementById('shorts-shelf')).display,
+          rich: getComputedStyle(document.getElementById('rich-shorts')).display,
+          nav: getComputedStyle(document.getElementById('shorts-nav')).display,
+          normal: getComputedStyle(document.getElementById('normal-video')).display,
+          intervals: window.metrics.intervals,
+        })""")
+        self.assertEqual(visibility['shelf'], 'none')
+        self.assertEqual(visibility['rich'], 'none')
+        self.assertEqual(visibility['nav'], 'none')
+        self.assertNotEqual(visibility['normal'], 'none')
+        self.assertEqual(visibility['intervals'], 0)
 
+        # Live toggle off restores Shorts without page reload
         self.page.evaluate("""() => {
+          for (const fn of window.storageListeners) {
+            fn({ settings: { newValue: { hideYoutubeShorts: false } } }, 'local');
+          }
+        }""")
+        self.assertNotEqual(
+            self.page.evaluate("getComputedStyle(document.getElementById('shorts-shelf')).display"),
+            'none'
+        )
+
+    def test_youtube_shorts_url_redirects_to_standard_watch_player(self):
+        self.page.route("https://www.youtube.com/**", lambda route: route.fulfill(
+            content_type="text/html",
+            body='<html><body>YouTube</body></html>'
+        ))
+        self.page.goto("https://www.youtube.com/shorts/dQw4w9WgXcQ")
+        self.page.evaluate("""() => {
+          window.chrome = {
+            runtime: {
+              onMessage: { addListener() {} },
+              sendMessage(msg, cb) {
+                if (msg.type === 'EVALUATE_SITE') {
+                  cb({ shouldIntervene: false, hideYoutubeShorts: true });
+                }
+              }
+            }
+          };
+        }""")
+        self.page.add_script_tag(path=str(EXTENSION / "overlay/overlay.js"))
+        self.page.wait_for_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        self.assertEqual(self.page.url, "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+
+    def test_switching_tabs_before_pass_expires_does_not_trigger_new_check(self):
+        self.page.clock.install()
+        self.load(
+            shouldIntervene=False,
+            hasActivePass=True,
+            domainKey="example.com",
+            passUntil=self.page.evaluate("Date.now() + 60000"),
+            intention="Work",
+        )
+        # Simulate switching away for 45s (longer than legacy tabBlurResetSec=30,
+        # but pass still has 15s remaining) and switching back.
+        self.page.evaluate("""() => {
+          window.evaluation = {
+            shouldIntervene: true,
+            domainKey: 'example.com',
+            waitSec: 10,
+            settings: { requireChallengePhrase: false, requireIntention: false, pauseMedia: false }
+          };
           Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+          Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
           document.dispatchEvent(new Event('visibilitychange'));
         }""")
-        self.assertEqual(self.overlay.locator('#ring').evaluate("el => el.getAnimations()[0].playState"), 'paused')
+        self.page.clock.fast_forward(45000)
+        self.page.evaluate("""() => {
+          Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+          Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        self.assertEqual(self.page.locator("#onesec-gfw-root").count(), 0)
+        self.assertEqual(self.page.locator("#onesec-gfw-hud").count(), 1)
+        forced = self.page.evaluate("metrics.messages.filter(m => m.forceReintervene).length")
+        self.assertEqual(forced, 0)
+
+        # Once the remaining 15s actually expire, re-intervention must trigger.
+        self.page.clock.fast_forward(16000)
+        self.assertEqual(self.page.locator("#onesec-gfw-root").count(), 1)
 
     def test_challenge_phrase_rotates_without_consecutive_repeat(self):
         pool = ['Фраза раз для {domain}', 'Фраза два для {domain}', 'Фраза три для {domain}']

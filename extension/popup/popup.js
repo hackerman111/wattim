@@ -7,6 +7,7 @@ function cleanHost(urlStr) {
 
 document.addEventListener('DOMContentLoaded', () => {
   let activeHost = '';
+  const shortsToggle = document.getElementById('hideYoutubeShortsToggle');
 
   function renderPopup() {
     chrome.storage.local.get(['settings', 'stats', 'globalPauseUntil'], (data) => {
@@ -22,17 +23,21 @@ document.addEventListener('DOMContentLoaded', () => {
       if (pausedUntil > Date.now()) {
         const leftMin = Math.ceil((pausedUntil - Date.now()) / 60000);
         badge.textContent = 'ПАУЗА ' + leftMin + 'М';
-        badge.style.color = '#fbbf24';
+        badge.classList.add('paused');
       } else {
         badge.textContent = 'АКТИВЕН';
-        badge.style.color = '#34d399';
+        badge.classList.remove('paused');
+      }
+
+      if (shortsToggle) {
+        shortsToggle.checked = s.hideYoutubeShorts !== false;
       }
 
       if (activeHost) {
         const isTracked = (s.domains || []).includes(activeHost);
         const btn = document.getElementById('btnToggleDomain');
-        btn.textContent = isTracked ? '✓ Под надзором (Снять)' : '+ Под надзор';
-        btn.style.borderColor = isTracked ? '#10b981' : '#3f3f46';
+        btn.textContent = isTracked ? 'Под надзором' : '+ Под надзор';
+        btn.classList.toggle('tracked', isTracked);
       }
     });
   }
@@ -58,6 +63,17 @@ document.addEventListener('DOMContentLoaded', () => {
       chrome.storage.local.set({ settings: s }, renderPopup);
     });
   });
+
+  if (shortsToggle) {
+    shortsToggle.addEventListener('change', () => {
+      const checked = shortsToggle.checked;
+      chrome.storage.local.get(['settings'], (data) => {
+        const s = data.settings || {};
+        s.hideYoutubeShorts = checked;
+        chrome.storage.local.set({ settings: s }, renderPopup);
+      });
+    });
+  }
 
   document.querySelectorAll('.pause-btn').forEach(btn => {
     btn.addEventListener('click', () => {
