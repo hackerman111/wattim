@@ -19,6 +19,47 @@
     "Сейчас мне правда нужно открыть {domain} для дела"
   ];
 
+  const DEFAULT_TYPING_TEXTS = [
+    "Каждый раз когда ты открываешь ленту без ясной цели, твое внимание дробится на десятки мелких фрагментов. Возврат к глубокой работе после короткого перерыва занимает много минут. Сделай спокойную паузу, оцени важность текущей задачи и выбери осознанное действие прямо сейчас.",
+    "Постоянное переключение между вкладками создает иллюзию занятости, но незаметно забирает силы и время. Настоящий прогресс приходит тогда, когда ты удерживаешь фокус на одном деле до понятного результата. Закрой лишние окна, выдохни и верни себе контроль над собственным днем.",
+    "Привычка проверять социальные сети работает автоматически и почти не приносит реальной пользы. Если задача действительно важная, ты легко сформулируешь ее простыми словами и быстро закончишь начатое. Не позволяй случайным рекомендациям решать, на что уйдет твой сегодняшний вечер.",
+    "Хорошая концентрация строится из маленьких решений, которые ты принимаешь каждую минуту. Один закрытый сайт экономит не только десять минут времени, но и сохраняет ясность ума для сложных проектов. Дай себе шанс завершить важную работу без лишнего информационного шума.",
+    "Бесконечная лента устроена так, чтобы удерживать взгляд как можно дольше, подменяя отдых быстрым потоком коротких впечатлений. После такого просмотра усталость только растет, а важные дела остаются на месте. Остановись на секунду и подумай, нужен ли тебе этот визит.",
+    "Осознанный выбор всегда сильнее минутного импульса. Когда ты печатаешь этот текст в спокойном темпе, мозг успевает переключиться из режима автопилота в режим контроля. Закончи проверку, оцени реальную пользу открытой страницы и прими взвешенное решение без спешки."
+  ];
+
+  const GIBBERISH_ALPHABETS = {
+    ru: 'абвгдежзийклмнопрстуфхцчшщъыьэюя',
+    en: 'abcdefghijklmnopqrstuvwxyz',
+    digits: '0123456789',
+    special: '!@#$%^&*()-_=+[]{};:,.?/'
+  };
+
+  const GIBBERISH_MODES = {
+    gibberish_ru: [['ru', 1]],
+    gibberish_en: [['en', 1]],
+    gibberish_ru_en: [['ru', 0.5], ['en', 0.5]],
+    gibberish_digits: [['ru', 0.35], ['en', 0.35], ['digits', 0.3]],
+    gibberish_special: [['ru', 0.35], ['en', 0.35], ['special', 0.3]],
+    gibberish_all: [['ru', 0.28], ['en', 0.28], ['digits', 0.22], ['special', 0.22]]
+  };
+
+  const GIBBERISH_LABELS = {
+    gibberish_ru: 'Белиберда RU',
+    gibberish_en: 'Белиберда EN',
+    gibberish_ru_en: 'Белиберда RU+EN',
+    gibberish_digits: 'Белиберда + цифры',
+    gibberish_special: 'Белиберда + спецсимволы',
+    gibberish_all: 'Полный хаос'
+  };
+
+  const VALID_UNLOCK_MODES = new Set([
+    'intention',
+    'typing_speed',
+    'typing_master',
+    ...Object.keys(GIBBERISH_MODES)
+  ]);
+
   const FALLBACK_SETTINGS = {
     "baseDelay": 10,
     "progressiveStep": 5,
@@ -29,6 +70,11 @@
     "tabBlurResetSec": 30,
     "requireIntention": true,
     "minIntentionLength": 8,
+    "unlockMode": "intention",
+    "typingMinCpm": 40,
+    "typingTexts": DEFAULT_TYPING_TEXTS,
+    "gibberishLength": 100,
+    "gibberishGrouped": true,
     "requireChallengePhrase": true,
     "challengePhrase": DEFAULT_SINGLE_CHALLENGE,
     "challengePhrases": DEFAULT_CHALLENGE_PHRASES,
@@ -203,6 +249,7 @@
   let lastCheckedUrl = location.href;
   let evaluationVersion = 0;
   let lastLocalChallengeTemplate = '';
+  let lastLocalTypingText = '';
 
   const LETTER_RE = /\p{L}/u;
   const FOUR_IN_A_ROW_RE = /(.)\1{3,}/u;
@@ -244,6 +291,99 @@
     const source = candidates.length > 0 ? candidates : pool;
     lastLocalChallengeTemplate = source[Math.floor(Math.random() * source.length)];
     return lastLocalChallengeTemplate;
+  }
+
+  function pickTypingText(settings, providedText) {
+    if (typeof providedText === 'string' && providedText.trim()) {
+      lastLocalTypingText = providedText.trim();
+      return lastLocalTypingText;
+    }
+    const custom = (settings && Array.isArray(settings.typingTexts))
+      ? settings.typingTexts.map(t => (typeof t === 'string' ? t.trim() : '')).filter(Boolean)
+      : [];
+    const pool = custom.length > 0 ? custom : DEFAULT_TYPING_TEXTS;
+    if (pool.length <= 1) {
+      lastLocalTypingText = pool[0] || DEFAULT_TYPING_TEXTS[0];
+      return lastLocalTypingText;
+    }
+    const candidates = pool.filter(t => t !== lastLocalTypingText);
+    const source = candidates.length > 0 ? candidates : pool;
+    lastLocalTypingText = source[Math.floor(Math.random() * source.length)];
+    return lastLocalTypingText;
+  }
+
+  function normalizeTypingChar(ch) {
+    if (ch === 'ё') return 'е';
+    if (ch === 'Ё') return 'Е';
+    return ch;
+  }
+
+  function isGibberishMode(mode) {
+    return typeof mode === 'string' && Object.prototype.hasOwnProperty.call(GIBBERISH_MODES, mode);
+  }
+
+  function normalizeUnlockMode(mode) {
+    return VALID_UNLOCK_MODES.has(mode) ? mode : 'intention';
+  }
+
+  function clampGibberishLength(value) {
+    const num = parseInt(value, 10);
+    if (!Number.isFinite(num)) return 100;
+    return Math.max(20, Math.min(300, num));
+  }
+
+  function pickWeightedCategory(specs) {
+    const r = Math.random();
+    let acc = 0;
+    for (let i = 0; i < specs.length; i++) {
+      acc += specs[i][1];
+      if (r < acc || i === specs.length - 1) return specs[i][0];
+    }
+    return specs[0][0];
+  }
+
+  function generateGibberishText(mode, settings) {
+    const specs = GIBBERISH_MODES[mode] || GIBBERISH_MODES.gibberish_ru;
+    const targetLen = clampGibberishLength(settings && settings.gibberishLength);
+    const grouped = !settings || settings.gibberishGrouped !== false;
+
+    const spacePositions = new Set();
+    if (grouped) {
+      let pos = 0;
+      while (pos < targetLen) {
+        const groupLen = 4 + Math.floor(Math.random() * 3);
+        const nextSpace = pos + groupLen;
+        if (nextSpace >= targetLen - 2) break;
+        spacePositions.add(nextSpace);
+        pos = nextSpace + 1;
+      }
+    }
+
+    const charCount = targetLen - spacePositions.size;
+    const chars = new Array(charCount);
+    let idx = 0;
+    for (let i = 0; i < specs.length && idx < charCount; i++) {
+      const pool = GIBBERISH_ALPHABETS[specs[i][0]];
+      chars[idx++] = pool[Math.floor(Math.random() * pool.length)];
+    }
+    while (idx < charCount) {
+      const cat = pickWeightedCategory(specs);
+      const pool = GIBBERISH_ALPHABETS[cat];
+      chars[idx++] = pool[Math.floor(Math.random() * pool.length)];
+    }
+    for (let i = chars.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = chars[i];
+      chars[i] = chars[j];
+      chars[j] = tmp;
+    }
+
+    let out = '';
+    let charIdx = 0;
+    for (let i = 0; i < targetLen; i++) {
+      out += spacePositions.has(i) ? ' ' : chars[charIdx++];
+    }
+    return out;
   }
 
   // Reject spam/placeholder reasons: all digits, 1-2 repeated symbols, single-char flooding,
@@ -590,6 +730,39 @@
         }
         .input::placeholder { color: ${pal.textMuted}; opacity: 0.85; }
         .input:focus { border-color: ${pal.accent}; box-shadow: 0 0 0 2px rgba(136, 192, 208, 0.28); }
+        .input:disabled { opacity: 0.55; cursor: not-allowed; }
+        .typing-display {
+          font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 13.5px; line-height: 1.65; letter-spacing: 0.01em;
+          background: ${pal.card}; border: 1px solid ${pal.border}; border-radius: 10px;
+          padding: 11px 13px; margin-bottom: 10px; user-select: none; cursor: text;
+          max-height: 175px; overflow-y: auto; text-align: left; word-break: break-word;
+        }
+        .tc { color: #7b88a1; }
+        .tc.ok { color: ${pal.ok}; }
+        .tc.err { color: ${pal.text}; background: rgba(191, 97, 106, 0.48); border-radius: 2px; }
+        .tc.cur { color: ${pal.text}; border-bottom: 2px solid ${pal.accent}; }
+        .typing-meta {
+          display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+          margin-top: 8px; font-size: 11px; color: ${pal.textMuted};
+          font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-variant-numeric: tabular-nums;
+        }
+        .typing-master-tag {
+          padding: 2px 7px; border-radius: 6px;
+          background: rgba(191, 97, 106, 0.16); border: 1px solid rgba(191, 97, 106, 0.42);
+          color: ${pal.dangerText}; font-weight: 700; font-size: 10px; letter-spacing: 0.04em;
+        }
+        .typing-feedback {
+          margin-top: 6px; font-size: 12px; font-weight: 600; color: ${pal.textMuted}; min-height: 16px;
+        }
+        .typing-retry {
+          display: none; width: 100%; min-height: 48px; margin-top: 8px; padding: 10px 14px;
+          border-radius: 10px; border: 1px solid ${pal.accent}; background: ${pal.card};
+          color: ${pal.accent}; font-weight: 700; font-size: 13px; font-family: inherit; cursor: pointer;
+        }
+        .typing-retry:hover { background: ${pal.surfaceAlt}; }
+        .typing-retry:focus-visible { outline: 2px solid ${pal.accent}; outline-offset: 2px; }
         .dur-row {
           display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center;
           font-size: 12px; color: ${pal.textMuted}; margin: 2px 0;
@@ -679,6 +852,24 @@
                     <span class="gate-status" id="int-status">0 / 8 симв.</span>
                   </div>
                   <input class="input" id="intention-input" autocomplete="off" placeholder="Зачем ты сюда идёшь? (не менее 8 символов)" />
+                </div>
+                <div class="gate-box" id="typing-gate">
+                  <div class="gate-hdr">
+                    <span class="gate-hdr-title">
+                      <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                      <span id="typing-label">Тест скорости печати</span>
+                      <span class="typing-master-tag" id="typing-master-tag">MASTER · 0 ОШИБОК</span>
+                    </span>
+                    <span class="gate-status" id="typing-status">0 / 40 зн/мин</span>
+                  </div>
+                  <div class="typing-display" id="typing-display"></div>
+                  <input class="input" id="typing-input" autocomplete="off" spellcheck="false" placeholder="Начни печатать текст выше (таймер с 1-го символа)..." />
+                  <div class="typing-meta">
+                    <span id="typing-progress">0 / 0 симв.</span>
+                    <span id="typing-target">Цель: 40 зн/мин</span>
+                  </div>
+                  <div class="typing-feedback" id="typing-feedback"></div>
+                  <button class="typing-retry" id="typing-retry-btn" type="button">Начать заново</button>
                 </div>
 
               <div class="dur-row">
@@ -777,17 +968,47 @@
     setText('visit-description', isReintervention
       ? 'Твой лимит времени на сайте истёк. Закроем вкладку или тебя снова затягивает в ленту?'
       : 'Пока идёт таймер, спроси себя: ты открыл этот сайт по делу или на рефлексе?');
+    const unlockMode = normalizeUnlockMode(s.unlockMode);
+    const isGibberish = isGibberishMode(unlockMode);
+    const isMasterMode = unlockMode === 'typing_master';
+    const isTypingMode = unlockMode === 'typing_speed' || isMasterMode || isGibberish;
+    const typingMinCpm = Math.max(10, Math.min(800, Number(s.typingMinCpm) || 40));
+    const expectedTyping = isGibberish
+      ? ((typeof evalData.typingText === 'string' && evalData.typingText.length > 0)
+        ? evalData.typingText
+        : generateGibberishText(unlockMode, s))
+      : (isTypingMode ? pickTypingText(s, evalData.typingText) : '');
+
     shadow.querySelector('.phrase-target').textContent = expectedChallenge;
     if (!s.requireChallengePhrase) shadow.getElementById('challenge-gate').remove();
-    if (!s.requireIntention) shadow.getElementById('intention-gate').remove();
-    else if (minIntLen !== 8) {
-      setText('int-label', `Шаг 2: Конкретная причина входа (мин. ${minIntLen} симв.)`);
-      setText('int-status', `0 / ${minIntLen} симв.`);
+    if (isTypingMode) {
+      shadow.getElementById('intention-gate').remove();
+      setText('typing-label', isGibberish
+        ? GIBBERISH_LABELS[unlockMode]
+        : (isMasterMode ? 'Master-тест печати' : 'Тест скорости печати'));
+      if (!isMasterMode) shadow.getElementById('typing-master-tag').remove();
+      setText('typing-status', isGibberish ? 'Ошибки: 0' : `0 / ${typingMinCpm} зн/мин`);
+      setText('typing-progress', `0 / ${expectedTyping.length} симв.`);
+      setText('typing-target', isGibberish
+        ? 'Без лимита скорости · 0 ошибок для входа'
+        : (isMasterMode ? `Цель: ${typingMinCpm} зн/мин · 0 ошибок` : `Цель: ${typingMinCpm} зн/мин`));
+      if (isGibberish) {
+        shadow.getElementById('typing-input').placeholder = 'Набери случайные символы выше (без Ctrl+V)...';
+      }
+    } else {
+      shadow.getElementById('typing-gate').remove();
+      if (!s.requireIntention) shadow.getElementById('intention-gate').remove();
+      else if (minIntLen !== 8) {
+        setText('int-label', `Шаг 2: Конкретная причина входа (мин. ${minIntLen} симв.)`);
+        setText('int-status', `0 / ${minIntLen} симв.`);
+      }
     }
     const defaultMinutes = s.reinterventionMinutes || 5;
     defaultDurationBtn.textContent = `${defaultMinutes} мин`;
     defaultDurationBtn.dataset.m = String(defaultMinutes);
-    proceedBtn.disabled = Boolean(s.requireIntention || s.requireChallengePhrase);
+    proceedBtn.disabled = Boolean(
+      s.requireChallengePhrase || (isTypingMode ? true : s.requireIntention)
+    );
 
     let chosenMinutes = defaultMinutes;
     let remaining = totalWaitSec;
@@ -856,11 +1077,18 @@
 
     const challengeInput = shadow.getElementById('challenge-input');
     const intentionInput = shadow.getElementById('intention-input');
+    const typingInput = shadow.getElementById('typing-input');
+    const typingDisplay = shadow.getElementById('typing-display');
+    const typingStatusEl = shadow.getElementById('typing-status');
+    const typingProgressEl = shadow.getElementById('typing-progress');
+    const typingFeedbackEl = shadow.getElementById('typing-feedback');
+    const typingRetryBtn = shadow.getElementById('typing-retry-btn');
     const chalStatusEl = shadow.getElementById('chal-status');
     const intStatusEl = shadow.getElementById('int-status');
 
     let chalOk = !s.requireChallengePhrase || !challengeInput;
-    let intOk = !s.requireIntention || !intentionInput;
+    let intOk = isTypingMode ? false : (!s.requireIntention || !intentionInput);
+    let achievedTypingCpm = 0;
     let lastChalText = chalStatusEl ? chalStatusEl.textContent : '';
     let lastChalColor = '';
     let lastIntText = intStatusEl ? intStatusEl.textContent : '';
@@ -915,6 +1143,193 @@
       syncProceedButton();
     }
 
+    if (isTypingMode && typingInput && typingDisplay) {
+      const expectedLen = expectedTyping.length;
+      const expectedNorm = Array.from(expectedTyping, normalizeTypingChar);
+      const charSpans = new Array(expectedLen);
+      const charStates = new Uint8Array(expectedLen); // 0=untyped, 1=ok, 2=err, 3=cur
+      const frag = frameDoc.createDocumentFragment();
+      for (let i = 0; i < expectedLen; i++) {
+        const span = frameDoc.createElement('span');
+        span.className = i === 0 ? 'tc cur' : 'tc';
+        span.textContent = expectedTyping[i];
+        charSpans[i] = span;
+        charStates[i] = i === 0 ? 3 : 0;
+        frag.appendChild(span);
+      }
+      typingDisplay.appendChild(frag);
+
+      const STATE_CLASSES = ['tc', 'tc ok', 'tc err', 'tc cur'];
+      let typingStartedAt = null;
+      let typingFailed = false;
+      let typingDone = false;
+
+      const setCharState = (idx, nextState) => {
+        if (charStates[idx] !== nextState) {
+          charStates[idx] = nextState;
+          charSpans[idx].className = STATE_CLASSES[nextState];
+        }
+      };
+
+      const resetTypingAttempt = () => {
+        typingStartedAt = null;
+        typingFailed = false;
+        typingDone = false;
+        intOk = false;
+        achievedTypingCpm = 0;
+        typingInput.disabled = false;
+        typingInput.value = '';
+        for (let i = 0; i < expectedLen; i++) {
+          setCharState(i, i === 0 ? 3 : 0);
+        }
+        typingStatusEl.textContent = isGibberish ? 'Ошибки: 0' : `0 / ${typingMinCpm} зн/мин`;
+        typingStatusEl.style.color = pal.textMuted;
+        typingProgressEl.textContent = `0 / ${expectedLen} симв.`;
+        typingFeedbackEl.textContent = '';
+        typingFeedbackEl.style.color = pal.textMuted;
+        typingRetryBtn.style.display = 'none';
+        syncProceedButton();
+        typingInput.focus();
+      };
+
+      const validateTypingInput = () => {
+        if (typingFailed) return;
+        const raw = typingInput.value;
+        const typedLen = raw.length;
+
+        if (typedLen === 0) {
+          typingStartedAt = null;
+          typingDone = false;
+          intOk = false;
+          for (let i = 0; i < expectedLen; i++) {
+            setCharState(i, i === 0 ? 3 : 0);
+          }
+          typingStatusEl.textContent = isGibberish ? 'Ошибки: 0' : `0 / ${typingMinCpm} зн/мин`;
+          typingStatusEl.style.color = pal.textMuted;
+          typingProgressEl.textContent = `0 / ${expectedLen} симв.`;
+          typingFeedbackEl.textContent = '';
+          typingRetryBtn.style.display = 'none';
+          syncProceedButton();
+          return;
+        }
+
+        if (typingStartedAt === null) {
+          typingStartedAt = Date.now();
+        }
+
+        let correctCount = 0;
+        let errorCount = 0;
+        const checkLen = Math.min(typedLen, expectedLen);
+        for (let i = 0; i < expectedLen; i++) {
+          if (i < checkLen) {
+            if (normalizeTypingChar(raw[i]) === expectedNorm[i]) {
+              correctCount++;
+              setCharState(i, 1);
+            } else {
+              errorCount++;
+              setCharState(i, 2);
+            }
+          } else if (i === typedLen) {
+            setCharState(i, 3);
+          } else {
+            setCharState(i, 0);
+          }
+        }
+        if (typedLen > expectedLen) {
+          errorCount += (typedLen - expectedLen);
+        }
+        const hasMismatch = errorCount > 0;
+
+        typingProgressEl.textContent = `${Math.min(typedLen, expectedLen)} / ${expectedLen} симв.`;
+
+        if (isGibberish) {
+          typingRetryBtn.style.display = 'none';
+          if (typedLen === expectedLen && !hasMismatch) {
+            typingDone = true;
+            intOk = true;
+            typingStatusEl.textContent = 'Готово · 0 ошибок';
+            typingStatusEl.style.color = pal.ok;
+            typingFeedbackEl.textContent = 'Строка набрана точно.';
+            typingFeedbackEl.style.color = pal.ok;
+          } else {
+            typingDone = false;
+            intOk = false;
+            typingStatusEl.textContent = `Ошибки: ${errorCount}`;
+            typingStatusEl.style.color = hasMismatch ? pal.dangerText : pal.ok;
+            typingFeedbackEl.textContent = typedLen > expectedLen
+              ? 'Удали лишние символы (Backspace).'
+              : (hasMismatch ? 'Исправь ошибки (Backspace) для продолжения.' : '');
+            typingFeedbackEl.style.color = pal.dangerText;
+          }
+          syncProceedButton();
+          return;
+        }
+
+        if (isMasterMode && hasMismatch) {
+          typingFailed = true;
+          typingDone = false;
+          intOk = false;
+          typingInput.disabled = true;
+          typingStatusEl.textContent = 'Ошибка · сброс';
+          typingStatusEl.style.color = pal.dangerText;
+          typingFeedbackEl.textContent = 'Master-режим: допущена ошибка. Начни попытку заново (Esc или кнопка ниже).';
+          typingFeedbackEl.style.color = pal.dangerText;
+          typingRetryBtn.style.display = 'block';
+          syncProceedButton();
+          return;
+        }
+
+        const elapsedMs = Math.max(1, Date.now() - typingStartedAt);
+        if (typedLen === expectedLen && !hasMismatch) {
+          const finalCpm = Math.round((expectedLen / elapsedMs) * 60000);
+          if (finalCpm >= typingMinCpm) {
+            typingDone = true;
+            intOk = true;
+            achievedTypingCpm = finalCpm;
+            typingStatusEl.textContent = `${finalCpm} зн/мин`;
+            typingStatusEl.style.color = pal.ok;
+            typingFeedbackEl.textContent = isMasterMode
+              ? `Master пройден: ${finalCpm} зн/мин, 0 ошибок.`
+              : `Готово! Скорость: ${finalCpm} зн/мин.`;
+            typingFeedbackEl.style.color = pal.ok;
+            typingRetryBtn.style.display = 'none';
+          } else {
+            typingDone = false;
+            intOk = false;
+            typingStatusEl.textContent = `${finalCpm} / ${typingMinCpm} зн/мин`;
+            typingStatusEl.style.color = pal.dangerText;
+            typingFeedbackEl.textContent = `Слишком медленно: ${finalCpm} из ${typingMinCpm} зн/мин. Попробуй быстрее.`;
+            typingFeedbackEl.style.color = pal.dangerText;
+            typingRetryBtn.style.display = 'block';
+          }
+        } else {
+          typingDone = false;
+          intOk = false;
+          const liveCpm = Math.round((correctCount / Math.max(500, elapsedMs)) * 60000);
+          typingStatusEl.textContent = `${liveCpm} / ${typingMinCpm} зн/мин`;
+          typingStatusEl.style.color = hasMismatch ? pal.dangerText : (liveCpm >= typingMinCpm ? pal.ok : pal.warn);
+          typingFeedbackEl.textContent = hasMismatch ? 'Исправь ошибку для продолжения.' : '';
+          typingFeedbackEl.style.color = pal.dangerText;
+          typingRetryBtn.style.display = 'none';
+        }
+        syncProceedButton();
+      };
+
+      typingInput.addEventListener('paste', (e) => e.preventDefault());
+      typingInput.addEventListener('drop', (e) => e.preventDefault());
+      typingInput.addEventListener('input', validateTypingInput);
+      typingDisplay.addEventListener('click', () => {
+        if (!typingInput.disabled) typingInput.focus();
+      });
+      typingRetryBtn.addEventListener('click', resetTypingAttempt);
+      shadow.getElementById('typing-gate').addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && (typingFailed || typingRetryBtn.style.display === 'block')) {
+          e.preventDefault();
+          resetTypingAttempt();
+        }
+      });
+    }
+
     if (challengeInput) {
       challengeInput.addEventListener('paste', (e) => e.preventDefault());
       challengeInput.addEventListener('drop', (e) => e.preventDefault());
@@ -929,7 +1344,11 @@
 
     proceedBtn.addEventListener('click', () => {
       stopOverlayWork();
-      const intentionText = intentionInput ? intentionInput.value.trim() : 'Осознанный визит';
+      const intentionText = isGibberish
+        ? GIBBERISH_LABELS[unlockMode]
+        : isTypingMode
+          ? (isMasterMode ? `Master ${achievedTypingCpm} зн/мин` : `Печать ${achievedTypingCpm} зн/мин`)
+          : (intentionInput ? intentionInput.value.trim() : 'Осознанный визит');
 
       chrome.runtime.sendMessage({
         type: 'GRANT_SITE_PASS',

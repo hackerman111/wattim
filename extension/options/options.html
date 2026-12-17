@@ -17,6 +17,7 @@
       --nord8: #88c0d0;
       --nord9: #81a1c1;
       --nord11: #bf616a;
+      --nord11-text: #e89aa2;
       --nord13: #ebcb8b;
       --nord14: #a3be8c;
       --text-muted: #a3b1c6;
@@ -28,8 +29,8 @@
       font-family: 'Plus Jakarta Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
       font-size: 14px;
       line-height: 1.5;
-      padding: 28px 18px 48px;
-      max-width: 820px;
+      padding: 24px 16px 96px;
+      max-width: 880px;
       margin: 0 auto;
       overflow-wrap: anywhere;
     }
@@ -43,14 +44,15 @@
       stroke-linecap: round;
       stroke-linejoin: round;
     }
+    .icon-sm { width: 15px; height: 15px; }
     .page-header {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 12px;
-      margin-bottom: 24px;
-      padding-bottom: 18px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
       border-bottom: 1px solid var(--nord3);
     }
     .brand-row {
@@ -59,8 +61,8 @@
       gap: 12px;
     }
     .brand-mark {
-      width: 38px;
-      height: 38px;
+      width: 40px;
+      height: 40px;
       border-radius: 10px;
       background: var(--nord1);
       border: 1px solid var(--nord3);
@@ -75,13 +77,20 @@
       font-weight: 800;
       letter-spacing: -0.02em;
       color: var(--nord6);
-      margin-bottom: 2px;
+      line-height: 1.2;
     }
     .sub {
       color: var(--text-muted);
       font-size: 13px;
+      margin-top: 2px;
     }
-    .theme-pill {
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -94,6 +103,49 @@
       font-weight: 700;
       font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     }
+    .pill-ok {
+      background: rgba(163, 190, 140, 0.14);
+      border-color: rgba(163, 190, 140, 0.35);
+      color: var(--nord14);
+    }
+    .pill-warn {
+      background: rgba(235, 203, 139, 0.14);
+      border-color: rgba(235, 203, 139, 0.35);
+      color: var(--nord13);
+    }
+    .pill-danger {
+      background: rgba(191, 97, 106, 0.16);
+      border-color: rgba(191, 97, 106, 0.42);
+      color: var(--nord11-text);
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .stat-tile {
+      background: var(--nord1);
+      border: 1px solid var(--nord3);
+      border-radius: 12px;
+      padding: 14px 14px 12px;
+    }
+    .stat-val {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+    .stat-val-ok { color: var(--nord14); }
+    .stat-val-frost { color: var(--nord8); }
+    .stat-val-warn { color: var(--nord13); }
+    .stat-val-text { color: var(--nord6); }
+    .stat-lbl {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
     .card {
       background: var(--nord1);
       border: 1px solid var(--nord3);
@@ -101,11 +153,18 @@
       padding: 20px;
       margin-bottom: 16px;
     }
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
     .card-hdr {
       display: flex;
       align-items: center;
       gap: 9px;
-      margin-bottom: 14px;
       color: var(--nord8);
     }
     .card h2 {
@@ -116,7 +175,7 @@
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
       gap: 14px;
     }
     .grid > div { min-width: 0; }
@@ -135,6 +194,7 @@
     }
     input[type="text"],
     input[type="number"],
+    input[type="time"],
     select,
     textarea {
       width: 100%;
@@ -151,11 +211,9 @@
     textarea {
       resize: vertical;
       line-height: 1.5;
+      font-size: 13.5px;
     }
-    input[type="text"]:focus,
-    input[type="number"]:focus,
-    select:focus,
-    textarea:focus {
+    input:focus, select:focus, textarea:focus {
       border-color: var(--nord8);
       box-shadow: 0 0 0 2px rgba(136, 192, 208, 0.25);
     }
@@ -166,7 +224,7 @@
       gap: 14px;
       min-height: 48px;
       padding: 10px 12px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       background: var(--nord0);
       border: 1px solid var(--nord3);
       border-radius: 10px;
@@ -226,18 +284,193 @@
       background: var(--nord0);
     }
     .switch-input:focus-visible + .switch-track,
-    .btn:focus-visible {
+    button:focus-visible {
       outline: 2px solid var(--nord8);
       outline-offset: 2px;
     }
     .spacer { margin-bottom: 14px; }
-    .actions-bar {
+    .add-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .add-row input { flex: 1 1 200px; min-width: 0; }
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .domain-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--nord0);
+      border: 1px solid var(--nord3);
+      border-radius: 10px;
+      padding-left: 12px;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--nord8);
+      max-width: 100%;
+    }
+    .chip-remove {
+      min-width: 48px;
+      min-height: 48px;
+      border: none;
+      border-left: 1px solid var(--nord3);
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 700;
+      border-radius: 0 9px 9px 0;
+    }
+    .chip-remove:hover { color: var(--nord11-text); background: rgba(191, 97, 106, 0.12); }
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .btn-ghost {
+      min-height: 48px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--nord3);
+      background: var(--nord0);
+      color: var(--nord5);
+      font-weight: 700;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+    }
+    .btn-ghost:hover { border-color: var(--nord8); color: var(--nord8); }
+    .btn-ghost.active {
+      background: var(--nord8);
+      border-color: var(--nord8);
+      color: var(--nord0);
+    }
+    .btn-danger {
+      border-color: rgba(191, 97, 106, 0.45);
+      color: var(--nord11-text);
+    }
+    .btn-danger:hover {
+      border-color: var(--nord11);
+      background: rgba(191, 97, 106, 0.14);
+      color: var(--nord6);
+    }
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .mode-card {
+      min-height: 76px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--nord3);
+      background: var(--nord0);
+      color: var(--nord6);
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+    }
+    .mode-card:hover { border-color: var(--nord9); }
+    .mode-card.active {
+      border-color: var(--nord8);
+      background: rgba(136, 192, 208, 0.12);
+    }
+    .mode-card-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--nord6);
+    }
+    .mode-card.active .mode-card-title { color: var(--nord8); }
+    .mode-card-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+    .preview-strip {
+      margin-top: 12px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: var(--nord0);
+      border: 1px solid var(--nord3);
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--nord4);
+    }
+    .preview-strip strong { color: var(--nord8); }
+    .days-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .day-btn {
+      min-width: 48px;
+      min-height: 48px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--nord3);
+      background: var(--nord0);
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .day-btn:hover { border-color: var(--nord8); color: var(--nord6); }
+    .day-btn.active {
+      background: var(--nord8);
+      border-color: var(--nord8);
+      color: var(--nord0);
+    }
+    .backup-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .hidden-input { display: none; }
+    .save-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
+      background: rgba(46, 52, 64, 0.97);
+      border-top: 1px solid var(--nord3);
+      padding: 12px 16px;
+    }
+    .save-bar-inner {
+      max-width: 848px;
+      margin: 0 auto;
       display: flex;
       align-items: center;
+      justify-content: space-between;
       flex-wrap: wrap;
-      gap: 12px;
-      margin-top: 20px;
+      gap: 10px;
     }
+    .save-status {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .save-status.dirty { color: var(--nord13); }
+    .save-status.saved { color: var(--nord14); }
     .btn {
       min-height: 48px;
       background: var(--nord8);
@@ -271,72 +504,256 @@
       </div>
       <div>
         <h1>wattim</h1>
-        <p class="sub">Настройка осознанных пауз, фильтрации YouTube Shorts и списка сайтов.</p>
+        <p class="sub">Центр управления осознанными паузами, тестом печати, расписанием и YouTube Shorts.</p>
       </div>
     </div>
-    <div class="theme-pill">Nord · Low CPU</div>
+    <div class="header-meta">
+      <span class="pill">Nord · Low CPU</span>
+    </div>
   </header>
 
-  <section class="card">
-    <div class="card-hdr">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-      <h2>Фильтрация YouTube</h2>
+  <section class="stats-grid" aria-label="Статистика">
+    <div class="stat-tile">
+      <div class="stat-val stat-val-ok" id="statSavedCount">0</div>
+      <div class="stat-lbl">Отбито импульсов</div>
     </div>
+    <div class="stat-tile">
+      <div class="stat-val stat-val-frost" id="statSavedTime">0 мин</div>
+      <div class="stat-lbl">Сбережено времени</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-val stat-val-warn" id="statEnteredToday">0</div>
+      <div class="stat-lbl">Входов сегодня</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-val stat-val-text" id="statResistance">100%</div>
+      <div class="stat-lbl">Уровень контроля</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-top">
+      <div class="card-hdr">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <h2>Сайты под надзором и защита</h2>
+      </div>
+      <span class="pill" id="domainCountPill">0 сайтов</span>
+    </div>
+
+    <div class="add-row">
+      <input type="text" id="newDomainInput" placeholder="Добавить домен, например reddit.com или youtube.com" autocomplete="off" />
+      <button class="btn" id="addDomainBtn" type="button">Добавить</button>
+    </div>
+
+    <div class="preset-row">
+      <button class="btn-ghost preset-btn" type="button" data-preset="social">+ Соцсети</button>
+      <button class="btn-ghost preset-btn" type="button" data-preset="video">+ Видео</button>
+      <button class="btn-ghost preset-btn" type="button" data-preset="feeds">+ Ленты и форумы</button>
+    </div>
+
+    <div class="chip-list" id="domainChips"></div>
+
     <label class="toggle-row" for="hideYoutubeShorts">
       <span class="toggle-copy">
         <span class="toggle-title">Скрывать YouTube Shorts</span>
-        <span class="field-hint">Убирает полки Shorts из ленты, вкладку в меню и перенаправляет /shorts/ в обычный плеер (чистый CSS, 0% CPU).</span>
+        <span class="field-hint">Убирает полки Shorts из ленты и меню, перенаправляет /shorts/ в обычный плеер (чистый CSS, 0% CPU).</span>
       </span>
       <span class="toggle-control">
         <input class="switch-input" type="checkbox" id="hideYoutubeShorts">
         <span class="switch-track"></span>
       </span>
     </label>
+
+    <label class="toggle-row" for="pauseMedia">
+      <span class="toggle-copy">
+        <span class="toggle-title">Автопауза видео и аудио</span>
+        <span class="field-hint">Останавливает воспроизведение на странице, пока открыта пауза.</span>
+      </span>
+      <span class="toggle-control">
+        <input class="switch-input" type="checkbox" id="pauseMedia">
+        <span class="switch-track"></span>
+      </span>
+    </label>
+
+    <label class="toggle-row" for="touchHoldMode">
+      <span class="toggle-copy">
+        <span class="toggle-title">Режим удержания круга</span>
+        <span class="field-hint">Таймер идёт только пока ты удерживаешь круг пальцем или кнопкой мыши.</span>
+      </span>
+      <span class="toggle-control">
+        <input class="switch-input" type="checkbox" id="touchHoldMode">
+        <span class="switch-track"></span>
+      </span>
+    </label>
   </section>
 
   <section class="card">
-    <div class="card-hdr">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
-      <h2>Проверочные фразы и барьер намерения</h2>
+    <div class="card-top">
+      <div class="card-hdr">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <h2>Барьер осознанности и тест печати</h2>
+      </div>
     </div>
+
     <label class="toggle-row" for="requireChallengePhrase">
       <span class="toggle-copy">
-        <span class="toggle-title">Требовать ручной ввод проверочной фразы</span>
-        <span class="field-hint">Вставка через Ctrl+V и перетаскивание текста заблокированы.</span>
+        <span class="toggle-title">Шаг 1: Проверочная фраза (без Ctrl+V)</span>
+        <span class="field-hint">Каждый раз выбирается новая фраза из списка ниже; вставка заблокирована.</span>
       </span>
       <span class="toggle-control">
         <input class="switch-input" type="checkbox" id="requireChallengePhrase">
         <span class="switch-track"></span>
       </span>
     </label>
-    <div class="spacer">
+
+    <div class="spacer" id="challengePhrasesWrap">
       <label class="field-label" for="challengePhrases">Проверочные фразы (по одной на строке; {domain} заменяется на домен):</label>
-      <textarea id="challengePhrases" rows="5"></textarea>
+      <textarea id="challengePhrases" rows="4"></textarea>
     </div>
-    <label class="toggle-row" for="requireIntention">
-      <span class="toggle-copy">
-        <span class="toggle-title">Требовать осмысленную причину входа</span>
-        <span class="field-hint">Минимум 8 символов, с защитой от спама из цифр и повторов.</span>
-      </span>
-      <span class="toggle-control">
-        <input class="switch-input" type="checkbox" id="requireIntention">
-        <span class="switch-track"></span>
-      </span>
-    </label>
+
+    <label class="field-label">Шаг 2: Режим подтверждения входа</label>
+    <div class="mode-grid" role="radiogroup" aria-label="Режим подтверждения входа">
+      <button class="mode-card" type="button" data-mode="intention">
+        <span class="mode-card-title">Причина входа</span>
+        <span class="mode-card-desc">Осмысленная цель с защитой от спама из цифр и повторов.</span>
+      </button>
+      <button class="mode-card" type="button" data-mode="typing_speed">
+        <span class="mode-card-title">Скорость печати</span>
+        <span class="mode-card-desc">Monkeytype-тест на 30–40 слов, таймер с 1-го символа.</span>
+      </button>
+      <button class="mode-card" type="button" data-mode="typing_master">
+        <span class="mode-card-title">Master-режим</span>
+        <span class="mode-card-desc">Нужная скорость печати и строго 0 ошибок (сброс при опечатке).</span>
+      </button>
+      <button class="mode-card" type="button" data-mode="gibberish_ru">
+        <span class="mode-card-title">Белиберда RU</span>
+        <span class="mode-card-desc">Случайные русские буквы без смысла и без лимита скорости.</span>
+      </button>
+      <button class="mode-card" type="button" data-mode="gibberish_en">
+        <span class="mode-card-title">Белиберда EN</span>
+        <span class="mode-card-desc">Случайные английские буквы без смысла и без лимита скорости.</span>
+      </button>
+      <button class="mode-card" type="button" data-mode="gibberish_ru_en">
+        <span class="mode-card-title">Белиберда RU+EN</span>
+        <span class="mode-card-desc">Смесь русских и английских букв со сменой раскладки.</span>
+      </button>
+      <button class="mode-card" type="button" data-mode="gibberish_digits">
+        <span class="mode-card-title">Белиберда + цифры</span>
+        <span class="mode-card-desc">Буквы RU+EN вперемешку с цифрами 0–9, без лимита скорости.</span>
+      </button>
+      <button class="mode-card" type="button" data-mode="gibberish_special">
+        <span class="mode-card-title">Белиберда + спецсимволы</span>
+        <span class="mode-card-desc">Буквы RU+EN и спецсимволы (!@#$%^&* и др.).</span>
+      </button>
+      <button class="mode-card" type="button" data-mode="gibberish_all">
+        <span class="mode-card-title">Полный хаос</span>
+        <span class="mode-card-desc">RU+EN + цифры + спецсимволы: максимальная защита от автопилота.</span>
+      </button>
+    </div>
+    <select id="unlockMode" class="hidden-input" aria-hidden="true">
+      <option value="intention">intention</option>
+      <option value="typing_speed">typing_speed</option>
+      <option value="typing_master">typing_master</option>
+      <option value="gibberish_ru">gibberish_ru</option>
+      <option value="gibberish_en">gibberish_en</option>
+      <option value="gibberish_ru_en">gibberish_ru_en</option>
+      <option value="gibberish_digits">gibberish_digits</option>
+      <option value="gibberish_special">gibberish_special</option>
+      <option value="gibberish_all">gibberish_all</option>
+    </select>
+
+    <div id="intentionConfigWrap">
+      <label class="toggle-row" for="requireIntention" id="requireIntentionRow">
+        <span class="toggle-copy">
+          <span class="toggle-title">Требовать осмысленную причину входа</span>
+          <span class="field-hint">Отклоняет бессмысленный набор цифр и повторяющихся символов.</span>
+        </span>
+        <span class="toggle-control">
+          <input class="switch-input" type="checkbox" id="requireIntention">
+          <span class="switch-track"></span>
+        </span>
+      </label>
+      <div class="grid">
+        <div>
+          <label class="field-label" for="minIntentionLength">Минимум символов для причины:</label>
+          <input type="number" id="minIntentionLength" min="4" max="80" />
+        </div>
+      </div>
+    </div>
+
+    <div id="typingConfigWrap">
+      <div class="grid spacer">
+        <div>
+          <label class="field-label" for="typingMinCpm">Минимальная скорость (симв/мин):</label>
+          <input type="number" id="typingMinCpm" min="10" max="800" />
+        </div>
+        <div>
+          <span class="field-label">Быстрый выбор скорости:</span>
+          <div class="preset-row" style="margin-bottom:0">
+            <button class="btn-ghost cpm-preset" type="button" data-cpm="40">40</button>
+            <button class="btn-ghost cpm-preset" type="button" data-cpm="80">80</button>
+            <button class="btn-ghost cpm-preset" type="button" data-cpm="120">120</button>
+            <button class="btn-ghost cpm-preset" type="button" data-cpm="180">180</button>
+          </div>
+        </div>
+      </div>
+      <div id="typingTextsWrap">
+        <label class="field-label" for="typingTexts">Тексты для теста печати (30–40 слов, по одному на строке):</label>
+        <textarea id="typingTexts" rows="5"></textarea>
+        <span class="field-hint" id="typingTextsMeta"></span>
+      </div>
+    </div>
+
+    <div id="gibberishConfigWrap">
+      <div class="grid spacer">
+        <div>
+          <label class="field-label" for="gibberishLength">Длина случайной строки (симв.):</label>
+          <input type="number" id="gibberishLength" min="20" max="300" />
+        </div>
+        <div>
+          <span class="field-label">Быстрый выбор длины:</span>
+          <div class="preset-row" style="margin-bottom:0">
+            <button class="btn-ghost gibberish-len-preset" type="button" data-len="60">60</button>
+            <button class="btn-ghost gibberish-len-preset" type="button" data-len="100">100</button>
+            <button class="btn-ghost gibberish-len-preset" type="button" data-len="150">150</button>
+            <button class="btn-ghost gibberish-len-preset" type="button" data-len="200">200</button>
+          </div>
+        </div>
+      </div>
+
+      <label class="toggle-row" for="gibberishGrouped">
+        <span class="toggle-copy">
+          <span class="toggle-title">Разбивать на группы через пробел</span>
+          <span class="field-hint">Группы по 4–6 символов вместо одной сплошной строки; без лимита скорости (опечатки можно исправлять Backspace).</span>
+        </span>
+        <span class="toggle-control">
+          <input class="switch-input" type="checkbox" id="gibberishGrouped">
+          <span class="switch-track"></span>
+        </span>
+      </label>
+
+      <div class="preview-strip" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+        <span id="gibberishPreview" style="flex:1 1 200px;min-width:0;word-break:break-word;"></span>
+        <button class="btn-ghost" id="gibberishRefreshBtn" type="button">Обновить пример</button>
+      </div>
+    </div>
   </section>
 
   <section class="card">
-    <div class="card-hdr">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-      <h2>Таймеры и прогрессия</h2>
+    <div class="card-top">
+      <div class="card-hdr">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <h2>Таймеры и прогрессия задержки</h2>
+      </div>
     </div>
+
     <div class="grid">
       <div>
         <label class="field-label" for="baseDelay">Базовая пауза (сек):</label>
         <input type="number" id="baseDelay" min="3" max="120" />
       </div>
       <div>
-        <label class="field-label" for="reinterventionMinutes">Повторная интервенция (мин):</label>
+        <label class="field-label" for="reinterventionMinutes">Длительность пропуска (мин):</label>
         <input type="number" id="reinterventionMinutes" min="1" max="120" />
       </div>
       <div>
@@ -346,30 +763,110 @@
           <option value="linear">Линейный (+сек за вход)</option>
         </select>
       </div>
+      <div id="growthPercentWrap">
+        <label class="field-label" for="growthPercent">Рост задержки за попытку (%):</label>
+        <input type="number" id="growthPercent" min="5" max="200" />
+      </div>
+      <div id="progressiveStepWrap">
+        <label class="field-label" for="progressiveStep">Шаг задержки (+сек за попытку):</label>
+        <input type="number" id="progressiveStep" min="0" max="60" />
+      </div>
+      <div>
+        <label class="field-label" for="windowMinutes">Окно сброса попыток (мин):</label>
+        <input type="number" id="windowMinutes" min="10" max="720" />
+      </div>
+      <div>
+        <label class="field-label" for="avgSessionMinutes">Средняя сессия для статистики (мин):</label>
+        <input type="number" id="avgSessionMinutes" min="1" max="120" />
+      </div>
+    </div>
+
+    <div class="preview-strip" id="backoffPreview">Прогноз задержки: 10с → 13с → 16с → 20с → 24с</div>
+  </section>
+
+  <section class="card">
+    <div class="card-top">
+      <div class="card-hdr">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <h2>Расписание строгой блокировки (Hard Block)</h2>
+      </div>
+      <span class="pill" id="schedStatusPill">Выключено</span>
+    </div>
+
+    <label class="toggle-row" for="schedEnabled">
+      <span class="toggle-copy">
+        <span class="toggle-title">Включить Hard Block по расписанию</span>
+        <span class="field-hint">В указанные часы вход на отслеживаемые сайты полностью закрыт.</span>
+      </span>
+      <span class="toggle-control">
+        <input class="switch-input" type="checkbox" id="schedEnabled">
+        <span class="switch-track"></span>
+      </span>
+    </label>
+
+    <div class="grid">
+      <div>
+        <label class="field-label" for="schedName">Название окна фокуса:</label>
+        <input type="text" id="schedName" placeholder="Рабочий фокус" />
+      </div>
+      <div>
+        <label class="field-label" for="schedStart">Начало:</label>
+        <input type="time" id="schedStart" />
+      </div>
+      <div>
+        <label class="field-label" for="schedEnd">Окончание:</label>
+        <input type="time" id="schedEnd" />
+      </div>
+    </div>
+
+    <div class="days-row" id="schedDaysRow" role="group" aria-label="Дни недели">
+      <button class="day-btn" type="button" data-day="1">Пн</button>
+      <button class="day-btn" type="button" data-day="2">Вт</button>
+      <button class="day-btn" type="button" data-day="3">Ср</button>
+      <button class="day-btn" type="button" data-day="4">Чт</button>
+      <button class="day-btn" type="button" data-day="5">Пт</button>
+      <button class="day-btn" type="button" data-day="6">Сб</button>
+      <button class="day-btn" type="button" data-day="0">Вс</button>
     </div>
   </section>
 
   <section class="card">
-    <div class="card-hdr">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-      <h2>Блокируемые домены и фразы</h2>
+    <div class="card-top">
+      <div class="card-hdr">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <h2>Мотивирующие фразы и резервная копия</h2>
+      </div>
     </div>
+
     <div class="spacer">
-      <label class="field-label" for="domains">Домены под надзором (по одному или через запятую):</label>
-      <textarea id="domains" rows="3"></textarea>
-    </div>
-    <div>
-      <label class="field-label" for="phrases">Мотивирующие фразы (по одной на строке):</label>
+      <label class="field-label" for="phrases">Фразы на экране паузы (по одной на строке):</label>
       <textarea id="phrases" rows="5"></textarea>
+    </div>
+
+    <div class="backup-row">
+      <button class="btn-ghost" id="exportBtn" type="button">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>Экспорт JSON</span>
+      </button>
+      <button class="btn-ghost" id="importBtn" type="button">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span>Импорт JSON</span>
+      </button>
+      <input class="hidden-input" type="file" id="importFileInput" accept=".json,application/json" />
+      <button class="btn-ghost btn-danger" id="resetStatsBtn" type="button">Сбросить статистику</button>
+      <button class="btn-ghost btn-danger" id="resetDefaultsBtn" type="button">Сбросить настройки</button>
     </div>
   </section>
 
-  <div class="actions-bar">
-    <button class="btn" id="saveBtn" type="button">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-      <span>Сохранить настройки</span>
-    </button>
-    <span class="toast" id="toast" role="status" aria-live="polite">Настройки сохранены</span>
+  <div class="save-bar">
+    <div class="save-bar-inner">
+      <span class="save-status" id="saveStatus" role="status" aria-live="polite">Все изменения сохранены</span>
+      <span class="toast" id="toast" role="status" aria-live="polite">Настройки сохранены</span>
+      <button class="btn" id="saveBtn" type="button">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+        <span>Сохранить настройки</span>
+      </button>
+    </div>
   </div>
   <script src="options.js"></script>
 </body>

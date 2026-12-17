@@ -15,6 +15,38 @@ const DEFAULT_CHALLENGE_PHRASES = [
   "Сейчас мне правда нужно открыть {domain} для дела"
 ];
 
+const DEFAULT_TYPING_TEXTS = [
+  "Каждый раз когда ты открываешь ленту без ясной цели, твое внимание дробится на десятки мелких фрагментов. Возврат к глубокой работе после короткого перерыва занимает много минут. Сделай спокойную паузу, оцени важность текущей задачи и выбери осознанное действие прямо сейчас.",
+  "Постоянное переключение между вкладками создает иллюзию занятости, но незаметно забирает силы и время. Настоящий прогресс приходит тогда, когда ты удерживаешь фокус на одном деле до понятного результата. Закрой лишние окна, выдохни и верни себе контроль над собственным днем.",
+  "Привычка проверять социальные сети работает автоматически и почти не приносит реальной пользы. Если задача действительно важная, ты легко сформулируешь ее простыми словами и быстро закончишь начатое. Не позволяй случайным рекомендациям решать, на что уйдет твой сегодняшний вечер.",
+  "Хорошая концентрация строится из маленьких решений, которые ты принимаешь каждую минуту. Один закрытый сайт экономит не только десять минут времени, но и сохраняет ясность ума для сложных проектов. Дай себе шанс завершить важную работу без лишнего информационного шума.",
+  "Бесконечная лента устроена так, чтобы удерживать взгляд как можно дольше, подменяя отдых быстрым потоком коротких впечатлений. После такого просмотра усталость только растет, а важные дела остаются на месте. Остановись на секунду и подумай, нужен ли тебе этот визит.",
+  "Осознанный выбор всегда сильнее минутного импульса. Когда ты печатаешь этот текст в спокойном темпе, мозг успевает переключиться из режима автопилота в режим контроля. Закончи проверку, оцени реальную пользу открытой страницы и прими взвешенное решение без спешки."
+];
+
+const GIBBERISH_ALPHABETS = {
+  ru: 'абвгдежзийклмнопрстуфхцчшщъыьэюя',
+  en: 'abcdefghijklmnopqrstuvwxyz',
+  digits: '0123456789',
+  special: '!@#$%^&*()-_=+[]{};:,.?/'
+};
+
+const GIBBERISH_MODES = {
+  gibberish_ru: [['ru', 1]],
+  gibberish_en: [['en', 1]],
+  gibberish_ru_en: [['ru', 0.5], ['en', 0.5]],
+  gibberish_digits: [['ru', 0.35], ['en', 0.35], ['digits', 0.3]],
+  gibberish_special: [['ru', 0.35], ['en', 0.35], ['special', 0.3]],
+  gibberish_all: [['ru', 0.28], ['en', 0.28], ['digits', 0.22], ['special', 0.22]]
+};
+
+const VALID_UNLOCK_MODES = new Set([
+  'intention',
+  'typing_speed',
+  'typing_master',
+  ...Object.keys(GIBBERISH_MODES)
+]);
+
 const DEFAULT_SETTINGS = {
   "baseDelay": 10,
   "progressiveStep": 5,
@@ -25,6 +57,11 @@ const DEFAULT_SETTINGS = {
   "tabBlurResetSec": 30,
   "requireIntention": true,
   "minIntentionLength": 8,
+  "unlockMode": "intention",
+  "typingMinCpm": 40,
+  "typingTexts": DEFAULT_TYPING_TEXTS,
+  "gibberishLength": 100,
+  "gibberishGrouped": true,
   "requireChallengePhrase": true,
   "challengePhrase": "Я захожу на {domain} строго по делу",
   "challengePhrases": DEFAULT_CHALLENGE_PHRASES,
@@ -68,7 +105,7 @@ const DEFAULT_SETTINGS = {
   ]
 };
 
-const STORAGE_KEYS = ['settings', 'stats', 'domainPasses', 'attemptHistory', 'globalPauseUntil', 'lastChallengeTemplate'];
+const STORAGE_KEYS = ['settings', 'stats', 'domainPasses', 'attemptHistory', 'globalPauseUntil', 'lastChallengeTemplate', 'lastTypingText'];
 
 let stateCache = null;
 let pendingStateCallbacks = null;
@@ -99,6 +136,85 @@ function pickNextChallengeTemplate(settings, lastTemplate) {
   const candidates = pool.filter(p => p !== lastTemplate);
   const source = candidates.length > 0 ? candidates : pool;
   return source[Math.floor(Math.random() * source.length)];
+}
+
+function pickNextTypingText(settings, lastText) {
+  const custom = (settings && Array.isArray(settings.typingTexts))
+    ? settings.typingTexts.map(t => (typeof t === 'string' ? t.trim() : '')).filter(Boolean)
+    : [];
+  const pool = custom.length > 0 ? custom : DEFAULT_TYPING_TEXTS;
+  if (pool.length <= 1) return pool[0] || DEFAULT_TYPING_TEXTS[0];
+  const candidates = pool.filter(t => t !== lastText);
+  const source = candidates.length > 0 ? candidates : pool;
+  return source[Math.floor(Math.random() * source.length)];
+}
+
+function isGibberishMode(mode) {
+  return typeof mode === 'string' && Object.prototype.hasOwnProperty.call(GIBBERISH_MODES, mode);
+}
+
+function normalizeUnlockMode(mode) {
+  return VALID_UNLOCK_MODES.has(mode) ? mode : 'intention';
+}
+
+function clampGibberishLength(value) {
+  const num = parseInt(value, 10);
+  if (!Number.isFinite(num)) return 100;
+  return Math.max(20, Math.min(300, num));
+}
+
+function pickWeightedCategory(specs) {
+  const r = Math.random();
+  let acc = 0;
+  for (let i = 0; i < specs.length; i++) {
+    acc += specs[i][1];
+    if (r < acc || i === specs.length - 1) return specs[i][0];
+  }
+  return specs[0][0];
+}
+
+function generateGibberishText(mode, settings) {
+  const specs = GIBBERISH_MODES[mode] || GIBBERISH_MODES.gibberish_ru;
+  const targetLen = clampGibberishLength(settings && settings.gibberishLength);
+  const grouped = !settings || settings.gibberishGrouped !== false;
+
+  const spacePositions = new Set();
+  if (grouped) {
+    let pos = 0;
+    while (pos < targetLen) {
+      const groupLen = 4 + Math.floor(Math.random() * 3);
+      const nextSpace = pos + groupLen;
+      if (nextSpace >= targetLen - 2) break;
+      spacePositions.add(nextSpace);
+      pos = nextSpace + 1;
+    }
+  }
+
+  const charCount = targetLen - spacePositions.size;
+  const chars = new Array(charCount);
+  let idx = 0;
+  for (let i = 0; i < specs.length && idx < charCount; i++) {
+    const pool = GIBBERISH_ALPHABETS[specs[i][0]];
+    chars[idx++] = pool[Math.floor(Math.random() * pool.length)];
+  }
+  while (idx < charCount) {
+    const cat = pickWeightedCategory(specs);
+    const pool = GIBBERISH_ALPHABETS[cat];
+    chars[idx++] = pool[Math.floor(Math.random() * pool.length)];
+  }
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = chars[i];
+    chars[i] = chars[j];
+    chars[j] = tmp;
+  }
+
+  let out = '';
+  let charIdx = 0;
+  for (let i = 0; i < targetLen; i++) {
+    out += spacePositions.has(i) ? ' ' : chars[charIdx++];
+  }
+  return out;
 }
 
 function normalizeHost(input) {
@@ -190,6 +306,9 @@ function normalizeSettings(raw) {
   if (!raw || raw.hideYoutubeShorts === undefined) {
     merged.hideYoutubeShorts = true;
   }
+  merged.unlockMode = normalizeUnlockMode(merged.unlockMode);
+  merged.gibberishLength = clampGibberishLength(merged.gibberishLength);
+  merged.gibberishGrouped = merged.gibberishGrouped !== false;
   return merged;
 }
 
@@ -200,7 +319,8 @@ function hydrateState(data) {
     domainPasses: data.domainPasses || {},
     attemptHistory: Array.isArray(data.attemptHistory) ? data.attemptHistory : [],
     globalPauseUntil: Number(data.globalPauseUntil) || 0,
-    lastChallengeTemplate: typeof data.lastChallengeTemplate === 'string' ? data.lastChallengeTemplate : ''
+    lastChallengeTemplate: typeof data.lastChallengeTemplate === 'string' ? data.lastChallengeTemplate : '',
+    lastTypingText: typeof data.lastTypingText === 'string' ? data.lastTypingText : ''
   };
   stateCache = next;
   rebuildDomainSet(next.settings);
@@ -253,6 +373,10 @@ if (chrome.storage && chrome.storage.onChanged) {
     if (changes.lastChallengeTemplate) {
       stateCache.lastChallengeTemplate = typeof changes.lastChallengeTemplate.newValue === 'string'
         ? changes.lastChallengeTemplate.newValue : '';
+    }
+    if (changes.lastTypingText) {
+      stateCache.lastTypingText = typeof changes.lastTypingText.newValue === 'string'
+        ? changes.lastTypingText.newValue : '';
     }
   });
 }
@@ -388,9 +512,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       const waitSec = calculateDelay(settings, domainAttempts);
       const stats = data.stats || defaultStats();
       const challengeTemplate = pickNextChallengeTemplate(settings, data.lastChallengeTemplate);
+      const unlockMode = normalizeUnlockMode(settings.unlockMode);
+      const isGibberish = isGibberishMode(unlockMode);
+      const typingText = isGibberish
+        ? generateGibberishText(unlockMode, settings)
+        : pickNextTypingText(settings, data.lastTypingText);
+      const rotationUpdates = {};
       if (challengeTemplate !== data.lastChallengeTemplate) {
         data.lastChallengeTemplate = challengeTemplate;
-        chrome.storage.local.set({ lastChallengeTemplate: challengeTemplate });
+        rotationUpdates.lastChallengeTemplate = challengeTemplate;
+      }
+      if (!isGibberish && typingText !== data.lastTypingText) {
+        data.lastTypingText = typingText;
+        rotationUpdates.lastTypingText = typingText;
+      }
+      if (Object.keys(rotationUpdates).length > 0) {
+        chrome.storage.local.set(rotationUpdates);
       }
 
       sendResponse({
@@ -402,6 +539,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         attemptNumber: domainAttempts + 1,
         waitSec,
         challengeTemplate,
+        typingText,
         hideYoutubeShorts,
         settings,
         stats

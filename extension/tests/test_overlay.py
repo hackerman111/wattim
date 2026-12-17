@@ -455,6 +455,135 @@ class OverlayTests(OverlayHarness, unittest.TestCase):
         width = self.page.evaluate("document.body.getBoundingClientRect().width")
         self.assertGreaterEqual(width, 350)
 
+    def test_typing_speed_mode_starts_timer_on_first_char_and_enforces_cpm(self):
+        self.page.clock.install()
+        sample = "Спокойный фокус важнее бесконечной ленты прямо сейчас."
+        self.load(
+            waitSec=1,
+            typingText=sample,
+            settings={
+                "requireChallengePhrase": False,
+                "requireIntention": True,
+                "unlockMode": "typing_speed",
+                "typingMinCpm": 60,
+                "pauseMedia": False,
+                "hapticFeedback": False,
+            },
+        )
+        self.page.clock.fast_forward(1000)
+        typing_input = self.overlay.locator("#typing-input")
+        proceed = self.overlay.locator("#btn-proceed")
+        retry = self.overlay.locator("#typing-retry-btn")
+        typing_input.wait_for(state="visible")
+        self.assertEqual(self.overlay.locator("#intention-gate").count(), 0)
+        self.assertTrue(proceed.is_disabled())
+
+        # Paste must be blocked
+        prevented = typing_input.evaluate("""input => {
+          const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+          input.dispatchEvent(event);
+          return event.defaultPrevented;
+        }""")
+        self.assertTrue(prevented)
+
+        # Waiting 30s BEFORE the first character must not penalize speed
+        self.page.clock.fast_forward(30000)
+        typing_input.fill(sample[0])
+        # Finish too slowly: 54 chars in 90s => 36 cpm < 60 cpm
+        self.page.clock.fast_forward(90000)
+        typing_input.fill(sample)
+        self.assertTrue(proceed.is_disabled())
+        self.assertTrue(retry.is_visible())
+
+        # Retry and finish fast: 54 chars in 10s => 324 cpm >= 60 cpm
+        retry.click()
+        self.assertEqual(typing_input.input_value(), "")
+        typing_input.fill(sample[0])
+        self.page.clock.fast_forward(10000)
+        typing_input.fill(sample)
+        self.assertTrue(proceed.is_enabled())
+
+    def test_typing_master_mode_fails_immediately_on_first_error_and_allows_clean_retry(self):
+        self.page.clock.install()
+        sample = "Осознанный выбор сильнее импульса всегда."
+        self.load(
+            waitSec=1,
+            typingText=sample,
+            settings={
+                "requireChallengePhrase": False,
+                "requireIntention": True,
+                "unlockMode": "typing_master",
+                "typingMinCpm": 40,
+                "pauseMedia": False,
+                "hapticFeedback": False,
+            },
+        )
+        self.page.clock.fast_forward(1000)
+        typing_input = self.overlay.locator("#typing-input")
+        proceed = self.overlay.locator("#btn-proceed")
+        retry = self.overlay.locator("#typing-retry-btn")
+        typing_input.wait_for(state="visible")
+        self.assertEqual(self.overlay.locator("#typing-master-tag").count(), 1)
+
+        # One mistyped character immediately fails Master mode
+        typing_input.fill("Оса")
+        self.assertTrue(typing_input.is_disabled())
+        self.assertTrue(retry.is_visible())
+        self.assertTrue(proceed.is_disabled())
+
+        # Retry cleanly with zero errors at fast speed -> unlocks
+        retry.click()
+        self.assertTrue(typing_input.is_enabled())
+        typing_input.fill(sample[0])
+        self.page.clock.fast_forward(10000)
+        typing_input.fill(sample)
+        self.assertTrue(proceed.is_enabled())
+
+    def test_options_page_manages_domains_typing_mode_backoff_and_schedule(self):
+        self.page.route("https://options.local/options.html", lambda route: route.fulfill(
+            content_type="text/html",
+            body=(EXTENSION / "options/options.html").read_text(),
+        ))
+        self.page.route("https://options.local/options.js", lambda route: route.fulfill(
+            content_type="application/javascript",
+            body=(
+                "(() => { window.savedPayload = null;"
+                "const chrome = { storage: { local: {"
+                "  get(_k, cb) { cb({ settings: { domains: ['youtube.com'], baseDelay: 10, backoffMode: 'exponential', growthPercent: 25 }, stats: { savedCount: 4, enteredCount: 1, savedMinutes: 40 } }); },"
+                "  set(u, cb) { window.savedPayload = u; if (cb) cb(); }"
+                "} } };\n"
+                + (EXTENSION / "options/options.js").read_text()
+                + "\n})();"
+            ),
+        ))
+        self.page.goto("https://options.local/options.html")
+        self.assertEqual(self.page.locator("#statResistance").text_content(), "80%")
+
+        # Add custom domain and preset
+        self.page.locator("#newDomainInput").fill("https://www.Example.org/feed")
+        self.page.locator("#addDomainBtn").click()
+        self.assertIn("example.org", self.page.locator("#domainChips").text_content())
+
+        # Select Master mode and 120 CPM preset
+        self.page.locator('.mode-card[data-mode="typing_master"]').click()
+        self.page.locator('.cpm-preset[data-cpm="120"]').click()
+
+        # Enable Hard Block schedule and toggle Saturday
+        self.page.locator('label[for="schedEnabled"]').click()
+        self.page.locator('.day-btn[data-day="6"]').click()
+
+        # Verify live backoff preview updates
+        self.page.locator("#baseDelay").fill("20")
+        self.assertIn("20с →", self.page.locator("#backoffPreview").text_content())
+
+        self.page.locator("#saveBtn").click()
+        saved = self.page.evaluate("window.savedPayload.settings")
+        self.assertIn("example.org", saved["domains"])
+        self.assertEqual(saved["unlockMode"], "typing_master")
+        self.assertEqual(saved["typingMinCpm"], 120)
+        self.assertTrue(saved["schedules"][0]["enabled"])
+        self.assertIn(6, saved["schedules"][0]["days"])
+
     def test_challenge_phrase_rotates_without_consecutive_repeat(self):
         pool = ['Фраза раз для {domain}', 'Фраза два для {domain}', 'Фраза три для {domain}']
         self.load(settings={
@@ -476,6 +605,104 @@ class OverlayTests(OverlayHarness, unittest.TestCase):
             }}""")
             self.overlay.locator('.phrase-target').wait_for(state='visible')
         self.assertGreaterEqual(len(set(seen)), 2)
+
+    def test_gibberish_mode_allows_slow_typing_and_backspace_recovery(self):
+        self.page.clock.install()
+        self.load(
+            waitSec=1,
+            settings={
+                "requireChallengePhrase": False,
+                "requireIntention": True,
+                "unlockMode": "gibberish_all",
+                "gibberishLength": 36,
+                "gibberishGrouped": True,
+                "pauseMedia": False,
+                "hapticFeedback": False,
+            },
+        )
+        self.page.clock.fast_forward(1000)
+        typing_input = self.overlay.locator("#typing-input")
+        proceed = self.overlay.locator("#btn-proceed")
+        status = self.overlay.locator("#typing-status")
+        display = self.overlay.locator("#typing-display")
+        typing_input.wait_for(state="visible")
+
+        self.assertEqual(self.overlay.locator("#typing-master-tag").count(), 0)
+        self.assertIn("Без лимита скорости", self.overlay.locator("#typing-target").text_content())
+        expected = display.text_content()
+        self.assertEqual(len(expected), 36)
+        self.assertRegex(expected, r"[а-я]")
+        self.assertRegex(expected, r"[a-z]")
+        self.assertRegex(expected, r"[0-9]")
+        self.assertRegex(expected, r"[!@#$%^&*()\-_=+\[\]{};:,.?/]")
+
+        # Paste must be blocked
+        prevented = typing_input.evaluate("""input => {
+          const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+          input.dispatchEvent(event);
+          return event.defaultPrevented;
+        }""")
+        self.assertTrue(prevented)
+
+        # Typing a mismatch flags error but keeps input enabled for Backspace recovery
+        wrong_char = "я" if expected[0] != "я" else "a"
+        typing_input.fill(wrong_char)
+        self.assertTrue(typing_input.is_enabled())
+        self.assertEqual(status.text_content(), "Ошибки: 1")
+        self.assertFalse(self.overlay.locator("#typing-retry-btn").is_visible())
+        self.assertTrue(proceed.is_disabled())
+
+        # Even after 2 minutes (no CPM penalty), fixing and typing exact string unlocks
+        self.page.clock.fast_forward(120000)
+        typing_input.fill(expected)
+        self.assertEqual(status.text_content(), "Готово · 0 ошибок")
+        self.assertTrue(proceed.is_enabled())
+        proceed.click()
+        self.assertEqual(self.page.locator("#onesec-gfw-hud span").text_content(), "Полный хаос")
+
+    def test_options_page_configures_and_saves_gibberish_mode(self):
+        self.page.route("https://options.local/options.html", lambda route: route.fulfill(
+            content_type="text/html",
+            body=(EXTENSION / "options/options.html").read_text(),
+        ))
+        self.page.route("https://options.local/options.js", lambda route: route.fulfill(
+            content_type="application/javascript",
+            body=(
+                "(() => { window.savedPayload = null;"
+                "const chrome = { storage: { local: {"
+                "  get(_k, cb) { cb({ settings: { domains: ['youtube.com'] }, stats: {} }); },"
+                "  set(u, cb) { window.savedPayload = u; if (cb) cb(); }"
+                "} } };\n"
+                + (EXTENSION / "options/options.js").read_text()
+                + "\n})();"
+            ),
+        ))
+        self.page.goto("https://options.local/options.html")
+
+        for mode in (
+            "gibberish_ru",
+            "gibberish_en",
+            "gibberish_ru_en",
+            "gibberish_digits",
+            "gibberish_special",
+            "gibberish_all",
+        ):
+            self.page.locator(f'.mode-card[data-mode="{mode}"]').click()
+            self.assertTrue(self.page.locator("#gibberishConfigWrap").is_visible())
+            self.assertFalse(self.page.locator("#typingConfigWrap").is_visible())
+            self.assertFalse(self.page.locator("#intentionConfigWrap").is_visible())
+
+        self.page.locator('.mode-card[data-mode="gibberish_digits"]').click()
+        self.page.locator('.gibberish-len-preset[data-len="60"]').click()
+        self.page.locator('label[for="gibberishGrouped"]').click()
+        preview_text = self.page.locator("#gibberishPreview").text_content()
+        self.assertIn("Пример (60 симв.):", preview_text)
+
+        self.page.locator("#saveBtn").click()
+        saved = self.page.evaluate("window.savedPayload.settings")
+        self.assertEqual(saved["unlockMode"], "gibberish_digits")
+        self.assertEqual(saved["gibberishLength"], 60)
+        self.assertFalse(saved["gibberishGrouped"])
 
 
 if __name__ == "__main__":
